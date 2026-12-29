@@ -1,0 +1,12 @@
+node_modules/
+.next/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+*.db
+*.db-*
+*.sqlite*
+.env*
+!.env.example
+PaperTrail_Codex_Prompt.md
+.dist/
