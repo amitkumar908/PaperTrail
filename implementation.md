@@ -1,0 +1,67 @@
+# PaperTrail implementation plan
+
+## Problem and scope
+
+At 9 am an operations lead needs to choose ten of forty open document orders. Staff need a safe way to move one order and see who changed it. A customer needs a private status check for one reference. Product thinking and working quality each carry 30% of the evaluation, learning and communication each carry 20%.
+
+Build a local Next.js App Router application in this root, using strict TypeScript, React, Prisma, SQLite, npm and Vitest. Use local system fonts and CSS. At this scale reading the small order set once to calculate deadlines, duplicates and rank is easier to explain than maintaining derived columns. One process and a local file suit a single-machine demo. Multiple server instances or sustained overlapping writes would justify a shared database such as PostgreSQL. Multi-user deployment needs authenticated staff, authorization on every internal endpoint and trusted actor identity.
+
+## Request flow and files
+
+```text
+Operations browser -> /api/orders -> internal projection, counts, filters or global queue
+                   -> /api/orders/[reference] -> detail and ordered events
+                   -> /api/orders/[reference]/actions -> validate -> transition
+Customer browser   -> POST /api/track -> match both inputs -> public projection
+                              |                                |
+                       Prisma + SQLite                 pure domain functions
+                 orders + append-only events           receive business date
+```
+
+- `app/` holds page entry points, CSS and route handlers. `components/` holds the interactive staff workspace, detail and customer lookup.
+- `lib/` holds domain types and labels, calendar math, transitions, priority, server date configuration, validation and database operations.
+- `prisma/` holds schema and checked-in migrations. `orders.json` is the supplied snapshot. Setup scripts generate the client, deploy migrations and import missing records.
+- `tests/` holds focused fixtures, pure tests and handler/database integration tests. README and DEMO cover setup, a Prisma exercise, decisions and the recording.
+
+## Data model and invariants
+
+Order uses reference as unique primary key, normalized email, customerName, service, receivedOn, stage, stageSince, optional neededBy, heldFrom, holdReason and integer version (initially zero). OrderEvent uses an increasing integer id, indexed (order reference, id), action, old/new stage, actor, UTC timestamp and hold context. Imported records represent snapshots. An empty event list means no changes recorded here. Idempotent import inserts missing references without replacing edits. Keep the supplied JSON byte content inside its code fence intact.
+
+Represent calendar days as validated YYYY-MM-DD. Add days using UTC calendar arithmetic. Day one is the first Monday–Friday strictly after receipt, including weekday holidays. Service durations are 10/7/3 working days for police certificate/apostille/fingerprint. Hold and requested date leave that estimate intact. Central server configuration defaults to 2027-01-11 and validates an optional BUSINESS_DATE. Stage changes take this day as stageSince. Audit timestamps use the server's actual instant.
+
+Forward transitions are RECEIVED → DOCS_CHECKED → SUBMITTED → ISSUED → DELIVERED. Each of the first four stages may enter ON_HOLD with a trimmed reason and its source stage. The sole action on a hold restores a valid source stage and clears active hold fields. Preserve its prior reason in the event, including null for the legacy case. Delivered is terminal. In one transaction check persisted state and version, calculate the destination, update conditionally, increment version and append one event. On a stale version return conflict and offer reload. A failed event must roll back the update.
+
+## Algorithms and product choices
+
+Delivered has its own status. Other orders are late before today, at risk from today through two following working days inclusive, on track thereafter. A duplicate candidate shares normalized email, service and receipt day. Keep each reference independently actionable and show its peer.
+
+For each open order choose the earliest service deadline, requested date or (while held) stageSince plus two working days. Break within-order ties by hold, request, service. Rank by trigger day, oldest stageSince, reference ascending and take ten. Explain the winning trigger and a next action. Show urgency separately. An old hold can crowd out actionable cases. Ask the lead when a recorded follow-up should defer it. Recalculate on read and after changes.
+
+## Contracts, workflow and failure handling
+
+| Endpoint | Input | Success |
+| --- | --- | --- |
+| GET /api/orders | optional stage and urgency (AND), or scope=queue on its own | effective date, global counts and internal rows or ranked global queue |
+| GET /api/orders/[reference] | reference | internal order detail with stageSince, warnings, hold context and history in event sequence |
+| POST /api/orders/[reference]/actions | action, actor, expectedVersion, reason for hold only | updated version and reference, then UI reloads list, queue and history |
+| POST /api/track | only reference and email, normalized together | allowlisted reference, service, stage/progress, next step, estimated due date and customer-safe status |
+
+Reject invalid JSON/shape, extra keys, invalid filters, blank or oversized text, bad version and destination overrides (400). Unknown internal order or failed lookup returns 404, with one message for both lookup misses. Illegal workflow and stale writes return 409. Unexpected failures return a generic 500. Use no-store responses. Avoid body logs. Only change state on POST. Staff type an actor for attribution. Internal routes assume a trusted local machine. Keep customer code and payload independent of the staff list.
+
+Staff open Today's 10 or All orders, select a reference, review warnings and history, type a name and apply the named next step, hold or resume. Disable pending controls and handle empty, loading, error and stale views. Global counts and queue ignore list filters. Customers enter two fields and see an estimate, progress and next step. Clear stale results immediately on edits or failed lookup. Use native labeled controls, visible keyboard focus, readable narrow layouts and text status badges.
+
+## Milestones and requirement-to-test checklist
+
+- [x] **1 · Plan** — inspect root, tooling, brief and identity. Commit the plan before scaffolding.
+- [ ] **2 · Domain** — table-test service calendars, all seed estimates, risk boundaries, Friday/weekend/year changes, changed clock, every allowed transition and invalid moves.
+- [ ] **3 · Persistence and API** — migrate disposable SQLite and test real handlers with malformed bodies, hold/resume, version collisions, event rollback, reseeding after edits, duplicate preservation, safe tracking keys and combined filters.
+- [ ] **4 · Operations** — build staff list, totals, filters and detail actions. Exercise empty/error/loading states, refresh and history. Run focused tests.
+- [ ] **5 · Tracking** — build separate customer form, plain-language status and safe next steps. Verify result clearing and privacy.
+- [ ] **6 · Morning queue** — rank, explain and act from live global list. Test seed order, ties, 40 orders, short lists, delivery and replacement by eleventh case.
+- [ ] **7 · Verification and handoff** — test clean copy (npm ci, npm test, npm run dev), restart after edit, lint, typecheck, production build, HTTP and browser smoke including mobile if available. Review files, record actual outcomes and gaps, commit README and DEMO.
+
+Use separate temporary databases and deterministic fixture builders. The baseline oracle is 12 total, 11 open, 4 late, 4 at risk, 3 on track, 1 delivered. Held + late returns PT-1009. PT-1011 takes the last morning slot ahead of PT-1006 because of the 14 Jan request. Review each milestone and commit only its relevant files.
+
+## Estimated human budget and actual work
+
+Estimated 5 h 40 min: plan 25 min, domain 45, database/API 75, operations 60, tracking 30, queue 35, verification and README 50, recording 20. If time is tight, cut decorative styling and optional view conveniences first. Retain integrity, privacy, executable checks and the recording walkthrough. Actual agent time and candidate input will be recorded separately at handoff.
