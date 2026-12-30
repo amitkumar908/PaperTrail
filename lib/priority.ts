@@ -25,19 +25,18 @@ export function morningQueue(rows: StaffOrder[]) {
       reason = "Needed by";
       nextAction = "Check whether the requested date is feasible.";
     }
-    if (row.stage === "ON_HOLD") {
-      const followUp = workingDaysAfter(row.stageSince, HOLD_FOLLOW_UP_DAYS);
-      if (followUp <= triggerDate) {
-        triggerDate = followUp;
-        reason = "Follow-up due";
-        nextAction = row.holdReason
-          ? "Follow up on the recorded hold."
-          : "Confirm the missing hold reason.";
-      }
+    const followUp =
+      row.stage === "ON_HOLD" ? workingDaysAfter(row.stageSince, HOLD_FOLLOW_UP_DAYS) : null;
+    if (followUp && followUp <= triggerDate) {
+      triggerDate = followUp;
+      reason = "Follow-up due";
+      nextAction = row.holdReason
+        ? "Follow up on the recorded hold."
+        : "Confirm the missing hold reason.";
     }
     if (row.related.length)
       nextAction += " Verify against " + row.related.join(", ") + " before doing duplicate work.";
-    return [{ ...row, triggerDate, reason, nextAction }];
+    return [{ ...row, triggerDate, reason, nextAction, followUp }];
   });
   ranked.sort(
     (a, b) =>

@@ -53,6 +53,31 @@ afterAll(async () => {
 });
 
 describe("internal order handlers", () => {
+  it("keeps the open stage filter global and recomputes hold follow-ups without changing the deadline", async () => {
+    const read = async (query: string) =>
+      (await list(new Request(base + "orders?" + query))).json();
+    const open = await read("stage=OPEN");
+    expect(open.counts.total).toBe(12);
+    expect(open.orders).toHaveLength(11);
+    expect(open.orders.some((r: { stage: string }) => r.stage === "DELIVERED")).toBe(false);
+    expect((await submit("PT-1006", { ...advance, action: "hold", reason: "Review" })).status).toBe(
+      200,
+    );
+    const held = await read("scope=queue");
+    expect(held.orders.find((r: { reference: string }) => r.reference === "PT-1006")).toMatchObject(
+      {
+        due: "2027-01-15",
+        urgency: "On track",
+        followUp: "2027-01-13",
+        reason: "Follow-up due",
+      },
+    );
+    expect(
+      (await submit("PT-1006", { ...advance, action: "resume", expectedVersion: 1 })).status,
+    ).toBe(200);
+    const resumed = await read("scope=queue");
+    expect(resumed.orders.map((r: { reference: string }) => r.reference)).not.toContain("PT-1006");
+  });
   it("returns the global seed queue, keeps late badges and promotes the next case after delivery", async () => {
     const queue = async () =>
       (await (await list(new Request(base + "orders?scope=queue"))).json()).orders;

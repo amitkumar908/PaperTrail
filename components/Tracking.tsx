@@ -115,6 +115,8 @@ export function Tracking() {
                 {result.status === "Delivered" && <CheckCheck size={22} />} {result.progress}
               </h2>
               <p>{result.nextStep}</p>
+              {result.status === "At risk" && <p>The estimated service date is approaching.</p>}
+              {result.status === "On track" && <p>The order is within its service estimate.</p>}
               {result.status === "Late" && (
                 <p className="notice">
                   The service estimate has passed. A revised completion date is unavailable.

@@ -10,7 +10,7 @@ import {
   type ActionInput,
   type Stage,
 } from "@/lib/domain";
-import { deadlineLabel, displayDay } from "@/lib/calendar";
+import { displayDay } from "@/lib/calendar";
 import { ACTOR_LIMIT, REASON_LIMIT } from "@/lib/validation";
 import type { StaffOrder } from "@/lib/orders";
 import { ApiError, postJson, useResource } from "./client";
@@ -27,7 +27,7 @@ interface HistoryItem {
 }
 interface Details {
   businessDate: string;
-  order: StaffOrder;
+  order: StaffOrder & { timing: string };
   history: HistoryItem[];
 }
 
@@ -131,13 +131,18 @@ export function Detail({
               ["Received", displayDay(order.receivedOn, true)],
               ["At stage since", displayDay(order.stageSince, true)],
               ["Service target", serviceDays[order.service] + " working days"],
-            ].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+            ].map(([label, value]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
           </dl>
           <h3>Deadlines</h3>
           <dl className="facts">
             {[
               ["Service due", displayDay(order.due, true)],
-              ["Service timing", deadlineLabel(order.stage, order.due, result.data!.businessDate)],
+              ["Service timing", order.timing],
               ["Requested by", order.neededBy ? displayDay(order.neededBy, true) : "Unspecified"],
             ].map(([label, value]) => (
               <div key={label}>
@@ -169,7 +174,9 @@ export function Detail({
           {order.stage !== "DELIVERED" && (
             <form className="action-form" onSubmit={submit}>
               <h3>Update order</h3>
-              <fieldset disabled={pending || stale || Boolean(changedDuringEdit) || Boolean(result?.error)}>
+              <fieldset
+                disabled={pending || stale || Boolean(changedDuringEdit) || Boolean(result?.error)}
+              >
                 <label>
                   Staff name
                   <input
@@ -219,7 +226,10 @@ export function Detail({
                     <button
                       type="button"
                       className="secondary"
-                      onClick={() => { setDraftVersion(order.version); setHolding(!holding); }}
+                      onClick={() => {
+                        setDraftVersion(order.version);
+                        setHolding(!holding);
+                      }}
                     >
                       {holding ? "Cancel hold" : "Place on hold"}
                     </button>
@@ -232,13 +242,25 @@ export function Detail({
         </>
       )}
       <div role="status">
-        {changedDuringEdit && <p className="notice">This order changed while you were editing.
-          {reason && <> Your draft hold reason: {reason}.</>} Review its current stage and history.
-          {order?.stage !== "DELIVERED" && <button type="button" className="secondary" onClick={() => {
-            setDraftVersion(order?.version ?? null);
-            setHolding(holding && isActive(order?.stage ?? null));
-          }}>Use updated order</button>}
-        </p>}
+        {changedDuringEdit && (
+          <p className="notice">
+            This order changed while you were editing.
+            {actor && <> Draft staff name: {actor}.</>}
+            {reason && <> Draft hold reason: {reason}.</>} Review its current stage and history.
+            {order?.stage !== "DELIVERED" && (
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => {
+                  setDraftVersion(order?.version ?? null);
+                  setHolding(holding && isActive(order?.stage ?? null));
+                }}
+              >
+                Use updated order
+              </button>
+            )}
+          </p>
+        )}
         {message}{" "}
         {stale && (
           <button

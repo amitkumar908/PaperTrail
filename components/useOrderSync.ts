@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 export function useOrderSync() {
   const [revision, setRevision] = useState(0);
   const channel = useRef<BroadcastChannel | null>(null);
-  const refresh = useCallback(() => setRevision(value => value + 1), []);
+  const refresh = useCallback(() => setRevision((value) => value + 1), []);
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
     function schedule() {
@@ -19,11 +19,13 @@ export function useOrderSync() {
     try {
       if (typeof window.BroadcastChannel === "function") {
         channel.current = new window.BroadcastChannel("papertrail-orders");
-        channel.current.onmessage = event => {
+        channel.current.onmessage = (event) => {
           if (event.data === "changed") schedule();
         };
       }
-    } catch { /* Restricted browser contexts still refresh on focus. */ }
+    } catch {
+      /* Restricted browser contexts still refresh on focus. */
+    }
     return () => {
       clearTimeout(timer);
       window.removeEventListener("focus", onReturn);

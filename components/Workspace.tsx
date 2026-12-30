@@ -48,10 +48,16 @@ export function Workspace({ morning = false }: { morning?: boolean }) {
   const counts = data?.scope === "queue" ? totals(data.orders) : data?.counts;
   const term = search.trim().toLowerCase();
   const filtered = Boolean(stage || urgency || term);
-  const matches = data?.orders.filter(row =>
-    row.reference.toLowerCase().includes(term) || row.customerName.toLowerCase().includes(term)
-  ) ?? [];
-  function resetFilters() { setStage(""); setUrgency(""); setSearch(""); }
+  const matches =
+    data?.orders.filter(
+      (row) =>
+        row.reference.toLowerCase().includes(term) || row.customerName.toLowerCase().includes(term),
+    ) ?? [];
+  function resetFilters() {
+    setStage("");
+    setUrgency("");
+    setSearch("");
+  }
   function closeDetails() {
     setReference(null);
     // A refresh may replace the original button or remove a delivered case from the queue.
@@ -116,7 +122,9 @@ export function Workspace({ morning = false }: { morning?: boolean }) {
         </header>
         <div className="content">
           <div className="page-heading">
-            <h1 id="workspace-title" tabIndex={-1}>{morning ? "Today’s 10" : "Order register"}</h1>
+            <h1 id="workspace-title" tabIndex={-1}>
+              {morning ? "Today’s 10" : "Order register"}
+            </h1>
             <p>
               {morning
                 ? "The next ten open orders to work, in priority order."
@@ -125,30 +133,69 @@ export function Workspace({ morning = false }: { morning?: boolean }) {
           </div>
           <div className="metrics">
             {[
-              { title: morning ? "Selected today" : "Open orders", value: morning && data ? `${data.orders.length} of ${data.counts.open}` : counts?.open, icon: Layers3, tone: "blue" },
-              { title: morning ? "Late in queue" : "Late", value: counts?.late, icon: TriangleAlert, tone: "red" },
-              { title: morning ? "At risk in queue" : "At risk", value: counts?.atRisk, icon: Clock3, tone: "amber" },
-              { title: morning ? "On track in queue" : "On track", value: counts?.onTrack, icon: CheckCircle2, tone: "green" },
+              {
+                title: morning ? "Selected today" : "Open orders",
+                value:
+                  morning && data ? `${data.orders.length} of ${data.counts.open}` : counts?.open,
+                icon: Layers3,
+                tone: "blue",
+              },
+              {
+                title: morning ? "Late in queue" : "Late",
+                value: counts?.late,
+                icon: TriangleAlert,
+                tone: "red",
+              },
+              {
+                title: morning ? "At risk in queue" : "At risk",
+                value: counts?.atRisk,
+                icon: Clock3,
+                tone: "amber",
+              },
+              {
+                title: morning ? "On track in queue" : "On track",
+                value: counts?.onTrack,
+                icon: CheckCircle2,
+                tone: "green",
+              },
             ].map((m) => {
-              const content = <>
-                <span className="metric-top">
-                  <span>{m.title}</span>
-                  <m.icon size={17} />
-                </span>
-                <strong>{m.value ?? "—"}</strong>
-              </>;
-              if (morning) return <div key={m.title} className={"metric " + m.tone}>{content}</div>;
+              const content = (
+                <>
+                  <span className="metric-top">
+                    <span>{m.title}</span>
+                    <m.icon size={17} />
+                  </span>
+                  <strong id={`metric-count-${m.tone}`}>{m.value ?? "—"}</strong>
+                </>
+              );
+              if (morning)
+                return (
+                  <div key={m.title} className={"metric " + m.tone}>
+                    {content}
+                  </div>
+                );
               const open = m.title === "Open orders";
               const active = open ? stage === "OPEN" && !urgency : !stage && urgency === m.title;
-              return <button key={m.title} className={"metric " + m.tone} aria-pressed={active}
-                aria-label={m.title} onClick={() => {
-                  setStage(open ? "OPEN" : "");
-                  setUrgency(open ? "" : m.title);
-                }}>{content}</button>;
+              return (
+                <button
+                  key={m.title}
+                  className={"metric " + m.tone}
+                  aria-pressed={active}
+                  aria-label={m.title}
+                  aria-describedby={`metric-count-${m.tone}`}
+                  onClick={() => {
+                    setStage(open ? "OPEN" : "");
+                    setUrgency(open ? "" : m.title);
+                  }}
+                >
+                  {content}
+                </button>
+              );
             })}
           </div>
           {morning ? (
             <MorningList
+              businessDate={data?.businessDate}
               rows={data?.scope === "queue" ? data.orders : undefined}
               open={setReference}
             >
@@ -161,7 +208,9 @@ export function Workspace({ morning = false }: { morning?: boolean }) {
                   <h2>All orders</h2>
                   <p>
                     {data
-                      ? filtered ? `Showing ${matches.length} of ${data.counts.total} orders` : `${data.counts.total} total · ${data.counts.delivered} delivered`
+                      ? filtered
+                        ? `Showing ${matches.length} of ${data.counts.total} orders`
+                        : `${data.counts.total} total · ${data.counts.delivered} delivered`
                       : "Order list"}
                   </p>
                 </div>
@@ -171,9 +220,22 @@ export function Workspace({ morning = false }: { morning?: boolean }) {
                 <ListFilter size={17} aria-hidden="true" />
                 <div className="filter-field search-field">
                   <label htmlFor="search">Search</label>
-                  <input id="search" type="search" value={search} placeholder="Reference or customer"
-                    onChange={e => setSearch(e.target.value)}/>
-                  {search && <button className="ref-link" aria-label="Clear search" onClick={() => setSearch("")}>Clear</button>}
+                  <input
+                    id="search"
+                    type="search"
+                    value={search}
+                    placeholder="Reference or customer"
+                    onChange={(e) => setSearch(e.target.value)}
+                  />
+                  {search && (
+                    <button
+                      className="ref-link"
+                      aria-label="Clear search"
+                      onClick={() => setSearch("")}
+                    >
+                      Clear
+                    </button>
+                  )}
                 </div>
                 <div className="filter-field">
                   <label htmlFor="stage">Stage</label>
@@ -210,8 +272,17 @@ export function Workspace({ morning = false }: { morning?: boolean }) {
                 (matches.length ? (
                   <OrderTable rows={matches} open={setReference} />
                 ) : (
-                  <div className="empty"><p>{filtered ? "No orders match these filters." : "There are no orders in the register."}</p>
-                    {filtered && <button className="secondary" onClick={resetFilters}>Clear all filters</button>}
+                  <div className="empty">
+                    <p>
+                      {filtered
+                        ? "No orders match these filters."
+                        : "There are no orders in the register."}
+                    </p>
+                    {filtered && (
+                      <button className="secondary" onClick={resetFilters}>
+                        Clear all filters
+                      </button>
+                    )}
                   </div>
                 ))}
             </section>

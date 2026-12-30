@@ -36,8 +36,9 @@ export function useResource<T>(url: string, revision: number) {
       })
       .catch(() => {
         if (!controller.signal.aborted)
-          setResult(previous => ({
-            url, data: previous?.url === url ? previous.data : undefined,
+          setResult((previous) => ({
+            url,
+            data: previous?.url === url ? previous.data : undefined,
             error: "Could not refresh order data. Retry to see the latest changes.",
           }));
       });

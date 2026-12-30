@@ -31,8 +31,9 @@ export function GET(request: Request) {
       ...summary,
       scope: "all",
       orders: rows.filter(
-        (row) => (stage === "OPEN" ? row.stage !== "DELIVERED" : !stage || row.stage === stage)
-          && (!urgency || row.urgency === urgency),
+        (row) =>
+          (stage === "OPEN" ? row.stage !== "DELIVERED" : !stage || row.stage === stage) &&
+          (!urgency || row.urgency === urgency),
       ),
     };
   });

@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { businessDate } from "@/lib/config";
+import { deadlineLabel } from "@/lib/calendar";
 import { RequestError } from "@/lib/domain";
 import { respond, type ReferenceContext } from "@/lib/http";
 import { summarize } from "@/lib/orders";
@@ -18,6 +19,10 @@ export function GET(_: Request, context: ReferenceContext) {
     ]);
     const order = summarize(rows, date).find((row) => row.reference === reference);
     if (!order) throw new RequestError(404, "Order not found.");
-    return { businessDate: date, order, history };
+    return {
+      businessDate: date,
+      order: { ...order, timing: deadlineLabel(order.stage, order.due, date) },
+      history,
+    };
   });
 }
