@@ -16,3 +16,18 @@ Use a fresh local clone with the default business date. Open the register and th
 Change `RISK_WINDOW_DAYS` in `lib/calendar.ts` from two to three in a practice copy. For Friday 8 January, Wednesday 13 January moves into the at-risk window and Thursday 14 January is just outside. Update the matching boundary assertions in `tests/domain.test.ts`, run `npm test`, and explain any other baseline expectations that legitimately change. The morning queue uses its own hold-follow-up interval. Restore the original policy before recording the assignment demo.
 
 Record and narrate the walkthrough yourself. Add the repository and recording links when you submit.
+
+## Phase 6 local review
+
+Start a fresh local copy using the three README commands. Keep the register and Today’s 10 open in separate tabs. The published links still show the previous release.
+
+| Action | What to verify |
+| --- | --- |
+| Select **Late**, then add a stage, service, email search or date range. Change **Sort by**. Select **Total orders**. | The filtered count and rows change. Total orders clears the filters. The initial active register has 12 total, 11 open, 4 late, 4 at risk, 3 on track, 2 on hold and 1 delivered. |
+| In the calendar choose **14 January 2027**. Open a held order and review its follow-up. Select **Exit preview**. | Eight open cases are late, two are at risk and one is on track. Details are read-only. The queue keeps the same order when trigger dates and tie-breakers are unchanged. Exit restores the January 11 counts. |
+| Choose **+ Add order**. Enter Test Customer, `test.customer@example.com`, Fingerprinting, received January 11, requested January 13 and your staff name. | The live service estimate is January 14. The early request is allowed. Create once and open the new case from the receipt. The register now has 13 total, 12 open and 4 on track. |
+| In the detail drawer select **Edit order**, correct the email, enter your name and confirm. Close and reopen the detail. | The event identifies the changed field. On **Customer tracking**, the new email and reference return the stage tracker and estimate. The previous email gives the generic miss. **Track another order** clears both inputs. |
+| Choose **Archive order**, give a reason, identify yourself and confirm. Open **Archived orders**, select the case and restore it. | Archive removes it from the active register, queue and tracking. Restore returns it to the same stage with the same original deadline. The chronological history includes creation, correction, archive and restore. The 12 supplied cases have archive protection. |
+| Narrow the window or use a phone-sized browser viewport. Open the navigation menu, then a case or the intake drawer. | Mobile uses a navigation drawer and a labeled card for each order. Tab moves through the modal controls. Escape returns to the workspace. |
+
+**Interview walkthrough.** Follow one intake from `parseCreate` to `insertOrder` and the creation event. The database allocates the reference inside the insert. A retry carries the same submission ID, while a second intentional order gets a fresh ID. Then trace a stale edit through `managementChange`, the versioned update and event transaction. Finally, change the preview date. Only the read projection changes, so customer tracking and stored dates stay authoritative.

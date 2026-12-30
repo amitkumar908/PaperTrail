@@ -199,7 +199,7 @@ Baseline is 56 passing tests. All verification uses disposable databases. Ship l
 - [x] 4. Complete interactive global metrics, combined register filters, deterministic sorts and responsive navigation.
 - [x] 5. Enrich detail, queue and tracking with shared progress and date context.
 - [x] 6. Exercise acceptance scenarios, retries, concurrent writes, accessibility, viewport sizes and persistence.
-- [ ] 7. Document operator walkthrough, contracts and verified clean installation/build results.
+- [x] 7. Document operator walkthrough, contracts and verified clean installation/build results.
 
 ### Phase 6 regression record
 
@@ -208,3 +208,16 @@ The 80 Vitest cases passed across seven files. They use fresh SQLite files or an
 The production Chrome walkthrough created PT-1013 with the January 13 request and January 14 estimate, observed the queue refresh in another tab, corrected its email, archived it and restarted the server. The archived record, corrected email and three events survived. Restoration kept the original stage and deadline and appended the fourth event. Extra layout checks used a 120-character name and 500-character hold reason. Intake, detail and tracking fitted 320, 375, 768, 1024, 1440 and 1920 CSS pixels. Chrome exposed a lost focus target after cancelling intake. The corrected drawer returns focus to its opener.
 
 The production double-click regression at 145 ms produced one accepted POST and one Submitted → Issued event. Vitest also covers pending submits, a lost intake response, stale revisions, rollback, customer privacy and draft retention. Browser checks used desktop Chrome with resized viewports. Screenshots remain local under `.dist/review/`.
+
+### Phase 6 final verification
+
+| Check | Result |
+| --- | --- |
+| Clean clone | Node 22.14.0 and npm 11.2.0 installed the lockfile with `npm ci`. All 80 tests passed with `npm test`. The `npm run dev` prestart workflow applied three migrations and imported twelve cases. The register, queue, archive and tracking pages returned HTTP 200. |
+| Build | Strict TypeScript, ESLint, the Next production build and the hosted static-pages/Worker build passed. The local hosted artifact contains all three ordered D1 migrations. |
+| Migration | Applied both new migrations to a legacy-schema fixture containing all twelve imports and an existing transition. Every original column, event and audit timestamp survived. |
+| Persistence | Ran setup again after browser verification. Ordered snapshots of every order and audit row matched before and after initialization, including a user-created archived record. |
+| Original materials | SHA-256 of `orders.json` and the project-root development database matched their pre-phase values. Phase 6 added no dependencies. |
+| Documentation | Relative README and demo links resolved. README Part 2 contains 141 whitespace-delimited words including its heading. Personal learning and time entries received no new claims. |
+
+To repeat browser acceptance, use the disposable-clone procedure above and run `node scripts/verify-management.mjs` after setup and production build. Set `PAPERTRAIL_SCREENSHOTS` to a local directory to save review images. The script starts with the original fixture and creates its own cases. The repository and public demo await interface review before publication.

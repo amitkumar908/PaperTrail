@@ -4,11 +4,16 @@ At 9 am, a document-processing lead has forty open orders and time to work on te
 
 [Open the live demo](https://papertrail-amitkumar908.racingpersimmon256.chatgpt.site) · [Today’s 10](https://papertrail-amitkumar908.racingpersimmon256.chatgpt.site/morning) · [Customer tracking](https://papertrail-amitkumar908.racingpersimmon256.chatgpt.site/track)
 
-**Try the demo.** Open Today’s 10 and compare PT-1011’s requested date with PT-1006’s service deadline. In the register, select **On hold** and **Late** to find PT-1009. On the customer page, enter **PT-1003** and **mei.tanaka@example.com**. All data is synthetic. Visitors can browse without signing in. Saving a change requires a private demo editor key. Local practice clones support the full editing workflow without a key.
+**Publication status.** The links above open the previously published version. Use the local setup below to review Phase 6.
+
+**Try the published demo.** Open Today’s 10 and compare PT-1011’s requested date with PT-1006’s service deadline. In the register, select **On hold** and **Late** to find PT-1009. On the customer page, enter **PT-1003** and **mei.tanaka@example.com**. All data is synthetic. Visitors can browse without signing in. Saving a change requires a private demo editor key. Local practice clones support the full editing workflow without a key.
 
 ## Features
 
-- **Operations dashboard.** Search by customer or reference, combine stage and urgency filters, and open a case directly from the register or morning queue.
+- **Operations dashboard.** Select a count to filter the active register. Search by reference, name or email. Combine stage, urgency, service and inclusive date ranges. Sort by deadline, receipt date, customer or reference.
+- **Business date preview.** Pick a future date or step one calendar day at a time. The staff register, details and daily queue use that date until you select **Exit preview**. Other tabs and customer tracking keep their own view.
+- **Order intake.** Add a customer, service, receipt date and staff name. The drawer calculates the deadline and flags early requests. The receipt opens the newly created case.
+- **Corrections and archive.** Staff can correct an open active order’s contact information and requested date. User-created cases can be archived with a reason, reviewed under **Archived orders** and restored with their complete history.
 - **Deadlines and priorities.** See the working-day service estimate, current urgency and the reason a case earned a place in Today’s 10.
 - **Order lifecycle.** Advance one stage, place a case on hold with a reason, or resume its previous stage. History records who made each change.
 - **Customer tracking.** Look up one order to see its progress, next step and estimated service date.
@@ -20,7 +25,7 @@ The local application uses Next.js App Router for React pages and HTTP handlers,
 
 ## Getting started
 
-Tested on Windows with Node.js **22.14.0** and npm **11.2.0**. From the cloned repository run these three commands:
+Tested on Windows with Node.js **22.14.0** and npm **11.2.0**. From the cloned repository run these three commands.
 
 ```sh
 npm ci
@@ -28,7 +33,7 @@ npm test
 npm run dev
 ```
 
-Install generates Prisma Client. Startup creates the SQLite file if needed, applies migrations and imports missing references. Restarting preserves edits. Open the [order register](http://127.0.0.1:3000), [Today’s 10](http://127.0.0.1:3000/morning) or [customer tracking](http://127.0.0.1:3000/track).
+Install generates Prisma Client. Startup creates the SQLite file if needed, applies migrations and imports missing references. Restarting preserves edits. Open the [order register](http://127.0.0.1:3000), [Today’s 10](http://127.0.0.1:3000/morning), [archived orders](http://127.0.0.1:3000/archived) or [customer tracking](http://127.0.0.1:3000/track).
 
 ## Architecture
 
@@ -41,6 +46,8 @@ The staff pages fetch same-origin handlers under `/api/orders`. Both the local P
 - Open orders due before today are **Late**. Today through the second following working day inclusive is **At risk**. Later orders are **On track**. Delivered is terminal and excluded from open urgency counts.
 - Holds retain their service deadline because the snapshot lacks complete pause history. Customer-requested dates affect priority only. New holds require a reason. PT-1009 has no recorded reason in the import and can resume to its recorded Documents checked stage.
 - PT-1007 and PT-1008 share an email, service and receipt date. Staff see a possible-duplicate warning and each reference keeps its own history. Import and lookup trim and lowercase email, so PT-1003 matches `mei.tanaka@example.com`.
+
+- The active dashboard counts all unarchived cases. Late, at risk and on track partition the open cases. On hold overlaps those three counts. The morning cards describe only the selected cases.
 
 ## Part 2 — Today’s 10 product decision
 
@@ -56,9 +63,23 @@ The server validates the action, actor, reason and reviewed version, and derives
 
 Customer lookup matches both normalized inputs and constructs a six-field response: reference, service, progress, next step, estimated due date and status. A wrong email and an unknown reference get the same message. Responses use `Cache-Control: no-store`. [Customer projection](lib/customer.ts)
 
+### Order management contracts
+
+| Method and path | Inputs and result |
+| --- | --- |
+| GET `/api/orders` | Optional stage and urgency filters. Use `scope=queue` for the global top ten or `scope=archived` for the archive. Optional `asOf=YYYY-MM-DD` changes the staff read projection. The response includes the configured business date, read date, population counts and rows. |
+| POST `/api/orders` | Supply a UUID `requestId`, customer name, email, service, receipt date, optional requested date and staff actor. Returns the allocated reference. Replaying the same normalized submission returns its original receipt. |
+| POST `/api/orders/{reference}/management` | Send `action`, `actor` and `expectedVersion`. An edit includes `customerName`, `email` and `neededBy` (date or null). Archive requires a reason. Restore accepts the common fields. Success returns the reference and next version. |
+| POST `/api/orders/{reference}/actions` | Advance, hold and resume continue through the original workflow handler. Mutations reject a preview-date parameter. |
+| POST `/api/track` | Reference and normalized email must match an active record. An archived order receives the same generic miss as an unknown order. Restore makes it trackable again. |
+
+Successful writes return 200. Invalid fields or an empty correction return 400. Stale versions, ineligible actions or reusing a submission ID for different data return 409. The hosted adapter requires its existing editor credential on every staff write. Only synthetic data belongs in the shared demo.
+
+Two additive migrations preserve legacy orders and events. The order now records import provenance, optional archive time and a unique intake submission key with its payload digest. Audit events hold the staff actor, actual UTC timestamp and optional detail. Corrections record which contact fields changed and both requested dates when applicable. This avoids retaining previous names and emails in history. Archive reasons stay on the archive event after restore. Service, receipt date and reference are fixed after creation.
+
 ## Testing
 
-**56 automated tests** cover weekday boundaries, workflow transitions, priority ties, API behavior and component interactions. Local handler tests use temporary SQLite; four hosted-adapter tests exercise the production SQL, authorization, same-version contention and rollback. A separate production Chrome regression checks a real double-click against the local app and inspects the persisted stage, version and events. [Test suite](tests) · [Browser regression](scripts/verify-double-click.mjs)
+**80 automated tests** cover the original workflow and queue, calendar preview, validation, concurrency, idempotent retries, transactional rollback, corrections, archive, restoration and customer privacy. Local handler tests use temporary SQLite files. Hosted adapter tests execute the actual Worker SQL against in-memory SQLite. A separate production Chrome run checks cross-tab updates, gestures, restart persistence, mobile navigation, long text and six viewport widths. [Test suite](tests) · [Management browser walkthrough](scripts/verify-management.mjs) · [Workflow gesture regression](scripts/verify-double-click.mjs)
 
 To trace the Prisma workflow in a practice clone, open PT-1002, enter a staff name and hold it for `Confirm the scan`. Close and reopen the detail, enter the name again and resume. The current order returns to Documents checked at version 2. Both events retain the reason. [Schema](prisma/schema.prisma) · [Initial migration](prisma/migrations/20270101000000_initial/migration.sql)
 
