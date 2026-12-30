@@ -141,3 +141,50 @@ Detail reads one canonical order, matching reference IDs and history in a transa
 | Integrity | Development database, raw JSON and original audit file hashes matched their pre-change values. Dependencies, lockfile and schema have no changes. README Part 2 contains 166 whitespace-delimited words including its heading. |
 
 For interview review, trace the selected list into its cards in Workspace.tsx, the tab signal in useOrderSync.ts through the version guard in Detail.tsx, and the weekday rules in calendar.ts. Authentication, candidate learning evidence, personal verification time and the recording remain as described in the handoff.
+
+## Phase 4.1 — One transition per open order detail
+
+- [x] Reproduce F1 in production before changing the application.
+- [x] Add a failing browser regression and synchronous submission test, then fix the shared detail form.
+- [x] Repeat the gesture on independent seed fixtures, verify recovery and persistence, and compare the original files by SHA-256.
+
+**Reproduction and cause.** At `aa89578`, open PT-1006 in All orders, enter a staff name and double-click **Mark as issued**. During a Chrome `dblclick({ delay: 145 })`, the first POST and detail refresh completed before the second pointer release. The button under the pointer now meant **Mark as delivered**. The actor was still filled in. The two `advance` requests carried versions 0 and 1, and both returned 200. SQLite went from Submitted, version 0, with empty history to Delivered, version 2, with both transitions recorded.
+
+Two simultaneous writers using the same version compete for one conditional update. A stale form also gets a 409 when it submits an older version. F1 involved two sequential, individually valid writes initiated by one gesture. The previous 51 tests covered database conflicts and component interactions but never drove a second physical click after the UI received the new version.
+
+**Interaction decision.** Both staff views use the same detail form. Its submit handler now takes a synchronous lock before sending the request. Pending controls are disabled. A rejected request releases the lock and retains the draft, with refresh/review required for an unknown outcome or version conflict. A confirmed write keeps the lock for the lifetime of the open detail, removes the form and focuses a receipt showing the completed transition. The receipt and history stay available across refetches. An intentional second transition requires closing and reopening the order, reviewing its current stage and entering a staff name again.
+
+A debounce duration would depend on device timing. A pending flag alone expires as soon as the request finishes. Filtering mouse click counts alone would leave keyboard and touch paths to handle separately. Ending the edit gives all input methods the same rule. The existing version uniquely identifies the reviewed revision. An additional source-stage field would also have been valid on the accidental second POST. The server continues to validate the input, derive the destination and commit the versioned update and audit event atomically.
+
+### Production regression evidence
+
+Each run began with PT-1006 at Submitted, version 0, with zero events. The verifier first delivers PT-1010 to bring PT-1006 into the queue. It observes pointer releases, captures action requests and responses, and reads SQLite independently. Delay is the Playwright gesture setting.
+
+| Build and gesture | Stage at second pointer release | Accepted POST versions | Persisted result for PT-1006 |
+| --- | --- | --- | --- |
+| Original, 145 ms | Issued | 0, 1 | Delivered, v2, two events |
+| Fixed, 100 / 145 / 195 ms, three fresh runs | Issued each time | 0 each time | Issued, v1, one Submitted → Issued event each time |
+| Fixed, 15 ms, first request held until both clicks finished | Submitted | 0 after release | Issued, v1, one Submitted → Issued event |
+
+All four fixed runs also showed **Document issued** in customer tracking, **Confirm the delivery arrangements** in the observing queue, 10 open on the dashboard, 10 of 10 in the queue, and one event after a page reload.
+
+**Repeat the regression.** From the project root use a fresh disposable clone under the OS temporary directory, with Chrome installed and an existing Playwright Core driver available. In PowerShell:
+
+```powershell
+$practice = Join-Path ([IO.Path]::GetTempPath()) ("papertrail-gesture-" + [guid]::NewGuid())
+git clone --no-local . $practice
+Set-Location -LiteralPath $practice
+npm ci
+npm run setup
+npm run build
+$env:PLAYWRIGHT_CORE = '<absolute path to the installed playwright-core package>'
+node scripts/verify-double-click.mjs
+```
+
+For the pending scenario, repeat in a fresh practice clone and run `node scripts/verify-double-click.mjs --pending`. Set `CLICK_DELAY_MS` to vary the gesture timing. The default is 145. The script starts and stops its own loopback production server. It requires a temp-directory database and the original PT-1006 state. To observe the original failure, run the same script against a seeded production build of `aa89578` in a separate temporary clone.
+
+**Other verification.** A clean installation passed 52 Vitest tests across five files. The added component test submitted twice in the same React batch and observed two calls before the fix and one after it. It also exercises a failed write, safe retry and intentional reopening. Strict TypeScript, ESLint and the production build passed. The existing isolated database tests passed for equal-version contention, stale retries, invalid transitions and rollback on an event-insert failure.
+
+In a restarted production process, Chrome and SQLite still showed PT-1006 at Issued, v1, with one event. A deliberate Enter activation then delivered it at v2. The register showed nine open and three delivered. From the queue, repeated touch taps on PT-1003 advanced Received to Documents checked once. A second tab retained its actor and hold-reason draft and required review. A stale v0 POST returned 409. An injected 503 left the order at v1 and permitted a successful hold retry. Double-clicks and additional clicks at the same coordinates produced one hold and one deliberate resume in separate edits. Repeated Space activation advanced Documents checked to Submitted once. A peer's update refreshed the stage in the first tab without reopening its saved form. Combined search/stage filtering and the PT-1007/PT-1008 duplicate warning also passed.
+
+**Scope and readiness.** The SHA-256 hashes of the original development database, seed JSON and independent final review matched their pre-test values. The F1 technical blocker is resolved. Verification covered Windows Chrome, including emulated touch. Physical touch devices, other browser engines and screen readers were outside this run. The extra reopen/name entry is the deliberate cost of a second transition. The candidate's personal README entries, recording and evaluator-accessible links remain pending.
