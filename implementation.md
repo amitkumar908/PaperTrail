@@ -59,7 +59,7 @@ Staff open Today's 10 or All orders, select a reference, review warnings and his
 - [x] **4 · Operations** — build staff list, totals, filters and detail actions. Exercise empty/error/loading states, refresh and history. Run focused tests.
 - [x] **5 · Tracking** — build separate customer form, plain-language status and safe next steps. Verify result clearing and privacy.
 - [x] **6 · Morning queue** — rank, explain and act from live global list. Test seed order, ties, 40 orders, short lists, delivery and replacement by eleventh case.
-- [ ] **7 · Verification and handoff** — test clean copy (npm ci, npm test, npm run dev), restart after edit, lint, typecheck, production build, HTTP and browser smoke including mobile if available. Review files, record actual outcomes and gaps, commit README and DEMO.
+- [x] **7 · Verification and handoff** — test clean copy (npm ci, npm test, npm run dev), restart after edit, lint, typecheck, production build, HTTP and browser smoke including mobile if available. Review files, record actual outcomes and gaps, commit README and DEMO.
 
 Use separate temporary databases and deterministic fixture builders. The baseline oracle is 12 total, 11 open, 4 late, 4 at risk, 3 on track, 1 delivered. Held + late returns PT-1009. PT-1011 takes the last morning slot ahead of PT-1006 because of the 14 Jan request. Review each milestone and commit only its relevant files.
 
@@ -80,3 +80,36 @@ Queue milestone — 39 tests, type checking and lint passed. The initial ten mat
 Review checkpoint — The first clean npm install reported eight dependency advisories. The revised lockfile uses Next 16.5.3, Vitest 5.1.2, jsdom 29.1.1 and Vite 7.3.8. Installation reported zero advisories. The updated suite (39 tests), lint and production build passed. An initial browser check exposed an ambiguous filter label. The controls now use explicit label associations. The order table has a separate presentation component.
 
 Keyboard review — Chrome exposed lost focus when the detail dialog unmounted. Closing now returns focus to the reference button or the workspace heading if the row has left the list. A component assertion and a real Enter/Escape check cover the fix. Startup also suppresses Next's generated agent instruction files.
+
+## Verification record
+
+| Check | Observed result |
+| --- | --- |
+| Clean local clone on Windows, Node 22.14.0, npm 11.2.0 | Began with no node_modules, generated client, build or database. Plain `npm ci` generated the Prisma client. The install reported zero known npm advisories. |
+| `npm test` | 39 tests across five files. The disposable database ran the committed migration. No development database appeared during the clean test run. |
+| `npm run dev` | Created the database and migrated and imported the 12 supplied references. No manual environment configuration. |
+| Restart after changes in the disposable clone | PT-1002 retained version 2, its restored stage and two events. PT-1010 stayed delivered. PT-1006 retained its place in the recalculated top ten. |
+| Real Chrome, staff workflow | Verified initial ranking, both filters together, the legacy hold warning, direct actions from the queue, hold/resume history, delivery and replacement. |
+| Real Chrome, customer network | Normalized PT-1003 lookup succeeded. Exactly six allowlisted response keys, no-store, two tracking POSTs including the mismatched lookup. Zero calls to the operations API from the customer page. |
+| Responsive and keyboard checks | Inspected desktop and mobile layouts. No page overflow at 320, 390, 768, 1024 or 1440 pixels. Enter opens details, Escape closes them and focus returns to the order. |
+| `npm run typecheck`, `npm run lint`, `npm run build` | All exited successfully. Production served the three pages and read SQLite. With BUSINESS_DATE=2027-01-14, PT-1003 became Late in both staff and customer responses. |
+| Source and submission review | Raw seed text equals the supplied JSON block. Development data retains 12 version-zero orders and zero audit events. Git excludes the brief, local database, dependencies and build. The README Part 2 section is under 200 words. |
+
+### Commit guide
+
+| Commit | What to study |
+| --- | --- |
+| `3284e84` | The original implementation plan, committed before application code |
+| `af4c304` | Calendar and transition rules with the acceptance oracle |
+| `816a002` | Prisma schema, migration, importer, versioned transaction and public lookup |
+| `e3d6900` | Operations register, filters, detail, history and stale-data recovery |
+| `216ba87` | Customer form, result clearing and response privacy |
+| `6a7683a` | Morning policy, ties, duplicate prompts and replacement by the eleventh case |
+| `3c784ba` | Dependency updates and explicitly labeled filters |
+| `228e3d6` | Keyboard focus after a dialog closes, including refreshed lists |
+
+### Handoff
+
+Actual agent wall time was approximately 30 minutes including tool runs and verification. The 5 h 40 min budget above estimates human work including the recording. Staff authentication and follow-up deferral remain product limitations. Verification covered local Windows and Chromium. Candidate-owned items are the new-tool reflection, personal checks and time, narration, recording, GitHub link and submission.
+
+Final application replay — a fresh local clone of commit 228e3d6 passed npm ci, all 39 tests, dev startup, the browser walkthrough and the restart check. Its Git working tree was clean afterward.
