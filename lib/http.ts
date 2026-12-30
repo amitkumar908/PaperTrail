@@ -13,6 +13,7 @@ export async function respond(work: () => Promise<unknown>) {
   }
 }
 export async function jsonBody(request: Request): Promise<unknown> {
+  if (new URL(request.url).searchParams.has("asOf")) throw new RequestError(400, "Date preview is read-only.");
   if (request.headers.get("content-type")?.split(";")[0].trim() !== "application/json") {
     throw new RequestError(415, "Send application/json.");
   }

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import type { D1Database } from "@cloudflare/workers-types";
 import worker from "../hosting/worker";
 
@@ -43,7 +43,8 @@ function call(path: string, body?: unknown, key?: string, configured: string | u
 }
 beforeEach(async () => {
   sqlite = new DatabaseSync(":memory:");
-  sqlite.exec(readFileSync("drizzle/0000_papertrail.sql", "utf8"));
+  for (const file of readdirSync("drizzle").filter(file => file.endsWith(".sql")).sort())
+    sqlite.exec(readFileSync("drizzle/" + file, "utf8"));
   expect((await call("/api/demo/seed", {}, editorKey)).status).toBe(200);
 });
 afterEach(() => sqlite.close());

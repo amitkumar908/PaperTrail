@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -7,7 +7,7 @@ import { PrismaClient } from "@prisma/client";
 import { importOrders } from "../lib/import-orders";
 import { order } from "./fixture";
 import seed from "../orders.json";
-import { GET as list } from "../app/api/orders/route";
+import { POST as create, GET as list } from "../app/api/orders/route";
 import { GET as detail } from "../app/api/orders/[reference]/route";
 import { POST as action } from "../app/api/orders/[reference]/actions/route";
 import { POST as track } from "../app/api/track/route";
@@ -36,7 +36,8 @@ beforeAll(() => {
   vi.stubEnv("BUSINESS_DATE", "2027-01-11");
   const sql = new DatabaseSync(file);
   try {
-    sql.exec(readFileSync("prisma/migrations/20270101000000_initial/migration.sql", "utf8"));
+    for (const folder of readdirSync("prisma/migrations").filter(path => /^\d/.test(path)).sort())
+      sql.exec(readFileSync(join("prisma/migrations", folder, "migration.sql"), "utf8"));
   } finally {
     sql.close();
   }
@@ -282,4 +283,29 @@ describe("customer lookup boundary", () => {
     expect((await track(json({ ...seed[0] }))).status).toBe(400);
     expect((await track(json({ reference: "x", email: " " }))).status).toBe(400);
   });
+});
+
+const intake = { requestId: crypto.randomUUID(), customerName: "Test Customer", email: " TEST.Customer@example.com ", service: "FINGERPRINT", receivedOn: "2027-01-11", neededBy: "2027-01-13", actor: "Operations" };
+it("creates separate concurrent orders and safely replays the same submission", async () => {
+  const requests = [intake, intake, { ...intake, requestId: crypto.randomUUID() }];
+  const receipts = await Promise.all(requests.map(async body => (await create(json(body))).json()));
+  expect(receipts[0]).toEqual(receipts[1]);
+  expect(receipts[0].reference).toMatch(/^PT-\d+$/);
+  expect(receipts[2].reference).not.toBe(receipts[0].reference);
+  expect(await testDb.orderEvent.count()).toBe(2);
+  expect((await create(json({ ...intake, customerName: "Different" }))).status).toBe(409);
+  const lookup = await track(json({ reference: receipts[0].reference, email: intake.email }));
+  expect(await lookup.json()).toMatchObject({ estimatedDue: "2027-01-14", status: "On track" });
+});
+it.each([{ email: "no" }, { customerName: " " }, { actor: "" }, { service: "OTHER" }, { receivedOn: "2026-02-30" }, { receivedOn: "2027-01-12" }, { neededBy: "2027-01-10" }, { stage: "ISSUED" }])("rejects invalid intake %j", async invalid => {
+  expect((await create(json({ ...intake, ...invalid }))).status).toBe(400);
+  expect(await testDb.order.count()).toBe(12);
+});
+it("accepts a weekend receipt and rolls back intake if an audit insert fails", async () => {
+  expect((await create(json({ ...intake, receivedOn: "2027-01-09" }))).status).toBe(200);
+  await testDb.$executeRawUnsafe("CREATE TRIGGER fail_create BEFORE INSERT ON OrderEvent BEGIN SELECT RAISE(ABORT,'fixture'); END");
+  try {
+    expect((await create(json({ ...intake, requestId: crypto.randomUUID() }))).status).toBe(500);
+    expect(await testDb.order.count()).toBe(13);
+  } finally { await testDb.$executeRawUnsafe("DROP TRIGGER fail_create"); }
 });

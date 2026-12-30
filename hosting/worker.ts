@@ -1,3 +1,5 @@
+import { payloadDigest, insertOrder, insertValues, creationEvent, creationReceipt, confirmCreation } from "../lib/create-order";
+import { parseCreate } from "../lib/validation";
 import type { D1Database } from "@cloudflare/workers-types";
 import { deadlineLabel } from "../lib/calendar";
 import { customerView } from "../lib/customer";
@@ -75,8 +77,19 @@ async function mutate(request: Request, db: D1Database, reference: string) {
 
 async function api(request: Request, env: Bindings, path: string) {
   if (request.method === "GET" && path === "/api/orders")
-    return orderList(request, today, async () =>
-      (await env.DB.prepare('SELECT * FROM "Order" ORDER BY reference').all<Order>()).results);
+    return { ...(await orderList(request, today, async () =>
+      (await env.DB.prepare('SELECT * FROM "Order" ORDER BY reference').all<Order>()).results)), requiresEditorKey: true };
+  if (request.method === "POST" && path === "/api/orders") {
+    requireEditor(request, env);
+    const input = parseCreate(await jsonBody(request), today);
+    const digest = await payloadDigest(input);
+    const [, , receipt] = await env.DB.batch<{ reference: string; createDigest: string }>([
+      env.DB.prepare(insertOrder).bind(...insertValues(input, digest)),
+      env.DB.prepare(creationEvent).bind(input.actor, input.requestId),
+      env.DB.prepare(creationReceipt).bind(input.requestId),
+    ]);
+    return confirmCreation(receipt.results[0], digest);
+  }
   if (request.method === "POST" && path === "/api/track") {
     const input = parseLookup(await jsonBody(request));
     const order = await env.DB.prepare('SELECT * FROM "Order" WHERE reference=? AND email=?')

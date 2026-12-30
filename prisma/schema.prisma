@@ -34,6 +34,9 @@ model Order {
   heldFrom     Stage?
   holdReason   String?
   version      Int          @default(0)
+  imported     Boolean      @default(true)
+  createKey    String?      @unique
+  createDigest String?
   events       OrderEvent[]
 }
 

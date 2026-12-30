@@ -194,7 +194,7 @@ In a restarted production process, Chrome and SQLite still showed PT-1006 at Iss
 Baseline is 56 passing tests. All verification uses disposable databases. Ship locally for interface review.
 
 - [x] 1. Calendar preview uses a tab-local read date for staff projections and locks all mutation controls.
-- [ ] 2. Create orders through strict validation, a retry key, database-enforced unique reference and atomic creation history.
+- [x] 2. Create orders through strict validation, a retry key, database-enforced unique reference and atomic creation history.
 - [ ] 3. Add versioned customer corrections and reversible archive with imported-record protection. Archived cases leave lookup, register and queue.
 - [ ] 4. Complete interactive global metrics, combined register filters, deterministic sorts and responsive navigation.
 - [ ] 5. Enrich detail, queue and tracking with shared progress and date context.

@@ -1,0 +1,4 @@
+ALTER TABLE "Order" ADD COLUMN imported BOOLEAN NOT NULL DEFAULT 1;
+ALTER TABLE "Order" ADD COLUMN createKey TEXT;
+ALTER TABLE "Order" ADD COLUMN createDigest TEXT;
+CREATE UNIQUE INDEX Order_createKey_key ON "Order"(createKey);

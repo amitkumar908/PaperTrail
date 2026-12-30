@@ -21,18 +21,21 @@ import { totals, type StaffOrder } from "@/lib/orders";
 import { BusinessDate, usePreview } from "./BusinessDate";
 import { Brand } from "./Brand";
 import { OrderTable } from "./OrderTable";
+import { AddOrder } from "./AddOrder";
 import { Detail } from "./Detail";
 import { useResource } from "./client";
 import { useOrderSync } from "./useOrderSync";
 import { MorningList } from "./MorningList";
 import type { RankedOrder } from "@/lib/priority";
 
-type ListData = { businessDate: string; counts: ReturnType<typeof totals> } & (
+type ListData = { requiresEditorKey?: boolean; businessDate: string; counts: ReturnType<typeof totals> } & (
   | { scope: "all"; orders: StaffOrder[] }
   | { scope: "queue"; orders: RankedOrder[] }
 );
 
 export function Workspace({ morning = false }: { morning?: boolean }) {
+  const [adding, setAdding] = useState(false);
+  const [created, setCreated] = useState("");
   const [stage, setStage] = useState("");
   const [urgency, setUrgency] = useState("");
   const [search, setSearch] = useState("");
@@ -124,6 +127,7 @@ export function Workspace({ morning = false }: { morning?: boolean }) {
         <div className="content">
           {preview.date && <div className="preview-banner" role="status">Previewing deadlines as of {displayDay(preview.date, true)}. Read-only. <button className="secondary" onClick={() => preview.select("")}>Exit preview</button></div>}
           <div className="page-heading">
+            {!morning && !preview.date && <button className="primary add-order" disabled={!data} onClick={() => setAdding(true)}>+ Add order</button>}
             <h1 id="workspace-title" tabIndex={-1}>
               {morning ? "Today’s 10" : "Order register"}
             </h1>
@@ -133,6 +137,7 @@ export function Workspace({ morning = false }: { morning?: boolean }) {
                 : "Review document orders, deadlines and stage changes."}
             </p>
           </div>
+          {created && <div className="preview-banner" role="status">Order {created} created successfully. <button className="secondary" onClick={() => setReference(created)}>View newly created order</button></div>}
           <div className="metrics">
             {[
               {
@@ -296,6 +301,7 @@ export function Workspace({ morning = false }: { morning?: boolean }) {
           </p>
         </div>
       </main>
+      {adding && !preview.date && data && <AddOrder today={data.businessDate} requiresKey={Boolean(data.requiresEditorKey)} onClose={() => setAdding(false)} onCreated={ref => { setAdding(false); setCreated(ref); resetFilters(); changed(); }} />}
       {reference && (
         <Detail
           preview={preview.date}
