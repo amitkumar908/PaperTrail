@@ -3,7 +3,7 @@ import { businessDate } from "@/lib/config";
 import { deadlineLabel } from "@/lib/calendar";
 import { RequestError } from "@/lib/domain";
 import { respond, type ReferenceContext } from "@/lib/http";
-import { summarize } from "@/lib/orders";
+import { duplicateFields, summarizeOrder } from "@/lib/orders";
 import { normalizeReference } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
@@ -13,16 +13,28 @@ export function GET(_: Request, context: ReferenceContext) {
     const reference = normalizeReference((await context.params).reference);
     const date = businessDate();
     // Read the peer set and history in one snapshot, even during another staff edit.
-    const [rows, history] = await db.$transaction([
-      db.order.findMany({ orderBy: { reference: "asc" } }),
-      db.orderEvent.findMany({ where: { orderReference: reference }, orderBy: { id: "asc" } }),
-    ]);
-    const order = summarize(rows, date).find((row) => row.reference === reference);
-    if (!order) throw new RequestError(404, "Order not found.");
-    return {
-      businessDate: date,
-      order: { ...order, timing: deadlineLabel(order.stage, order.due, date) },
-      history,
-    };
+    return db.$transaction(async (tx) => {
+      const record = await tx.order.findUnique({ where: { reference } });
+      if (!record) throw new RequestError(404, "Order not found.");
+      const peers = await tx.order.findMany({
+        where: { ...duplicateFields(record), reference: { not: reference } },
+        select: { reference: true },
+        orderBy: { reference: "asc" },
+      });
+      const history = await tx.orderEvent.findMany({
+        where: { orderReference: reference },
+        orderBy: { id: "asc" },
+      });
+      const order = summarizeOrder(
+        record,
+        date,
+        peers.map((peer) => peer.reference),
+      );
+      return {
+        businessDate: date,
+        order: { ...order, timing: deadlineLabel(order.stage, order.due, date) },
+        history,
+      };
+    });
   });
 }

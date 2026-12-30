@@ -1,22 +1,23 @@
 import { dueDate, urgency } from "./calendar";
 import { type Order, type Urgency } from "./domain";
 
+export function duplicateFields({ email, service, receivedOn }: Order) {
+  return { email, service, receivedOn };
+}
+
+export function summarizeOrder(order: Order, today: string, related: string[]) {
+  const due = dueDate(order);
+  return { ...order, due, urgency: urgency(order.stage, due, today), related };
+}
+
 export function summarize(orders: Order[], today: string) {
+  const groups = Map.groupBy(orders, (order) => JSON.stringify(duplicateFields(order)));
   return orders.map((order) => {
-    const due = dueDate(order);
-    const related = orders.filter(
-      (other) =>
-        other.reference !== order.reference &&
-        other.email === order.email &&
-        other.service === order.service &&
-        other.receivedOn === order.receivedOn,
-    );
-    return {
-      ...order,
-      due,
-      urgency: urgency(order.stage, due, today),
-      related: related.map((row) => row.reference),
-    };
+    const group = groups.get(JSON.stringify(duplicateFields(order))) ?? [];
+    const related = group
+      .filter((peer) => peer.reference !== order.reference)
+      .map((peer) => peer.reference);
+    return summarizeOrder(order, today, related);
   });
 }
 export type StaffOrder = ReturnType<typeof summarize>[number];
