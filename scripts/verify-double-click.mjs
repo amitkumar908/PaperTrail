@@ -91,8 +91,8 @@ try {
   assert.deepEqual(snapshot(), { stage: "ISSUED", version: 1, events: [["SUBMITTED", "ISSUED"]] });
   assert.deepEqual(posts, [{ actor: "Gesture regression", action: "advance", expectedVersion: 0, status: 200 }]);
   await queueRow.getByText("Confirm the delivery arrangements.").waitFor();
-  assert.equal(await queue.locator("#metric-count-blue").innerText(), "10 of 10");
-  assert.equal(await page.locator("#metric-count-blue").innerText(), "10");
+  assert.equal(await queue.locator("#metric-count-Selected-today").innerText(), "10 of 10");
+  assert.equal(await page.locator("#metric-count-Open-orders").innerText(), "10");
   await page.reload();
   await page.getByRole("button", { name: reference }).click();
   await page.locator(".detail-tags").getByText("Issued", { exact: true }).waitFor();

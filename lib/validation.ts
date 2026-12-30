@@ -60,23 +60,47 @@ export function parseLookup(value: unknown) {
 }
 
 function dateField(value: unknown, label: string) {
-  try { return calendarDay(typeof value === "string" ? value : ""); }
-  catch { throw new RequestError(400, "Enter a valid " + label + "."); }
+  try {
+    return calendarDay(typeof value === "string" ? value : "");
+  } catch {
+    throw new RequestError(400, "Enter a valid " + label + ".");
+  }
 }
 export function customerFields(body: Record<string, unknown>, received: string) {
   const customerName = field(body.customerName, "customer name", 120);
   const email = normalizeEmail(field(body.email, "email address", 254));
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new RequestError(400, "Enter a valid email address.");
-  const neededBy = body.neededBy == null || body.neededBy === "" ? null : dateField(body.neededBy, "requested date");
-  if (neededBy && neededBy < received) throw new RequestError(400, "Requested date must be on or after receipt.");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+    throw new RequestError(400, "Enter a valid email address.");
+  const neededBy =
+    body.neededBy == null || body.neededBy === ""
+      ? null
+      : dateField(body.neededBy, "requested date");
+  if (neededBy && neededBy < received)
+    throw new RequestError(400, "Requested date must be on or after receipt.");
   return { customerName, email, neededBy };
 }
 export function parseCreate(value: unknown, today: string) {
-  const body = objectWithKeys(value, ["requestId", "customerName", "email", "service", "receivedOn", "neededBy", "actor"]);
+  const body = objectWithKeys(value, [
+    "requestId",
+    "customerName",
+    "email",
+    "service",
+    "receivedOn",
+    "neededBy",
+    "actor",
+  ]);
   const requestId = field(body.requestId, "request ID", 36);
-  if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(requestId)) throw new RequestError(400, "Invalid request ID.");
-  if (typeof body.service !== "string" || !Object.hasOwn(serviceDays, body.service)) throw new RequestError(400, "Select a valid service.");
+  if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(requestId))
+    throw new RequestError(400, "Invalid request ID.");
+  if (typeof body.service !== "string" || !Object.hasOwn(serviceDays, body.service))
+    throw new RequestError(400, "Select a valid service.");
   const receivedOn = dateField(body.receivedOn, "received date");
   if (receivedOn > today) throw new RequestError(400, "Received date cannot be in the future.");
-  return { requestId, ...customerFields(body, receivedOn), receivedOn, service: body.service as Service, actor: field(body.actor, "staff name", ACTOR_LIMIT) };
+  return {
+    requestId,
+    ...customerFields(body, receivedOn),
+    receivedOn,
+    service: body.service as Service,
+    actor: field(body.actor, "staff name", ACTOR_LIMIT),
+  };
 }

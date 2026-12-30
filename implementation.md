@@ -198,5 +198,13 @@ Baseline is 56 passing tests. All verification uses disposable databases. Ship l
 - [x] 3. Add versioned customer corrections and reversible archive with imported-record protection. Archived cases leave lookup, register and queue.
 - [x] 4. Complete interactive global metrics, combined register filters, deterministic sorts and responsive navigation.
 - [x] 5. Enrich detail, queue and tracking with shared progress and date context.
-- [ ] 6. Exercise acceptance scenarios, retries, concurrent writes, accessibility, viewport sizes and persistence.
+- [x] 6. Exercise acceptance scenarios, retries, concurrent writes, accessibility, viewport sizes and persistence.
 - [ ] 7. Document operator walkthrough, contracts and verified clean installation/build results.
+
+### Phase 6 regression record
+
+The 80 Vitest cases passed across seven files. They use fresh SQLite files or an in-memory hosted adapter. The January 14 fixture independently expects eight late, two at risk (PT-1004 and PT-1006), one on track and one delivered. Returning to January 11 restores the original counts. The tests compare stored rows, history and the public projection before and after preview.
+
+The production Chrome walkthrough created PT-1013 with the January 13 request and January 14 estimate, observed the queue refresh in another tab, corrected its email, archived it and restarted the server. The archived record, corrected email and three events survived. Restoration kept the original stage and deadline and appended the fourth event. Extra layout checks used a 120-character name and 500-character hold reason. Intake, detail and tracking fitted 320, 375, 768, 1024, 1440 and 1920 CSS pixels. Chrome exposed a lost focus target after cancelling intake. The corrected drawer returns focus to its opener.
+
+The production double-click regression at 145 ms produced one accepted POST and one Submitted → Issued event. Vitest also covers pending submits, a lost intake response, stale revisions, rollback, customer privacy and draft retention. Browser checks used desktop Chrome with resized viewports. Screenshots remain local under `.dist/review/`.

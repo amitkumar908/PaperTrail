@@ -11,7 +11,13 @@ import {
   type ActionInput,
   type Stage,
 } from "@/lib/domain";
-import { workingDaysAfter, workingDaysBetween, displayDay, deadlineLabel, urgency } from "@/lib/calendar";
+import {
+  workingDaysAfter,
+  workingDaysBetween,
+  displayDay,
+  deadlineLabel,
+  urgency,
+} from "@/lib/calendar";
 import { ACTOR_LIMIT, REASON_LIMIT } from "@/lib/validation";
 import type { StaffOrder } from "@/lib/orders";
 import { ApiError, postJson, useResource } from "./client";
@@ -77,14 +83,30 @@ export function Detail({
     if (receipt) receiptElement.current?.focus({ preventScroll: true });
   }, [receipt]);
   const record = result?.data?.order;
-  const order = record && preview ? { ...record, urgency: urgency(record.stage, record.due, preview), timing: deadlineLabel(record.stage, record.due, preview) } : record;
+  const order =
+    record && preview
+      ? {
+          ...record,
+          urgency: urgency(record.stage, record.due, preview),
+          timing: deadlineLabel(record.stage, record.due, preview),
+        }
+      : record;
   const date = preview || result?.data?.businessDate;
-  const followUp = order?.stage === "ON_HOLD" ? workingDaysAfter(order.stageSince, HOLD_FOLLOW_UP_DAYS) : null;
+  const followUp =
+    order?.stage === "ON_HOLD" ? workingDaysAfter(order.stageSince, HOLD_FOLLOW_UP_DAYS) : null;
   const changedDuringEdit = draftVersion !== null && order && draftVersion !== order.version;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (preview || !order || submissionLocked.current || stale || changedDuringEdit || result?.error) return;
+    if (
+      preview ||
+      !order ||
+      submissionLocked.current ||
+      stale ||
+      changedDuringEdit ||
+      result?.error
+    )
+      return;
     const action: ActionInput["action"] =
       order.stage === "ON_HOLD" ? "resume" : holding ? "hold" : "advance";
     const input = {
@@ -97,7 +119,12 @@ export function Detail({
     setPending(true);
     setMessage("");
     try {
-      await postJson(url + "/actions", input, undefined, result?.data?.requiresEditorKey ? editorKey : undefined);
+      await postJson(
+        url + "/actions",
+        input,
+        undefined,
+        result?.data?.requiresEditorKey ? editorKey : undefined,
+      );
     } catch (error) {
       submissionLocked.current = false;
       setMessage(
@@ -149,15 +176,32 @@ export function Detail({
             <span className="stage">{stageLabel[order.stage]}</span>
             <Status value={order.urgency} />
           </div>
-          <Progress stage={order.stage === "ON_HOLD" ? order.heldFrom : order.stage}/>
+          <Progress stage={order.stage === "ON_HOLD" ? order.heldFrom : order.stage} />
           <h3>Customer and service</h3>
           <dl className="facts">
             {[
               ["Customer email", order.email],
               ["Received", displayDay(order.receivedOn, true)],
               ["At stage since", displayDay(order.stageSince, true)],
-              ...(date && order.stage !== "DELIVERED" ? [["Time in current stage", workingDaysBetween(order.stageSince, date) + " working days"]] : []),
-              ...(date ? [["Processing time elapsed", workingDaysBetween(order.receivedOn, order.stage === "DELIVERED" ? order.stageSince : date) + " working days"]] : []),
+              ...(date && order.stage !== "DELIVERED"
+                ? [
+                    [
+                      "Time in current stage",
+                      workingDaysBetween(order.stageSince, date) + " working days",
+                    ],
+                  ]
+                : []),
+              ...(date
+                ? [
+                    [
+                      "Processing time elapsed",
+                      workingDaysBetween(
+                        order.receivedOn,
+                        order.stage === "DELIVERED" ? order.stageSince : date,
+                      ) + " working days",
+                    ],
+                  ]
+                : []),
               ["Service target", serviceDays[order.service] + " working days"],
             ].map(([label, value]) => (
               <div key={label}>
@@ -171,6 +215,14 @@ export function Detail({
             {[
               ["Service due", displayDay(order.due, true)],
               ["Service timing", order.timing],
+              ...(date && order.stage !== "DELIVERED"
+                ? [
+                    [
+                      order.due < date ? "Working days overdue" : "Working days remaining",
+                      String(Math.abs(workingDaysBetween(date, order.due))),
+                    ],
+                  ]
+                : []),
               ["Requested by", order.neededBy ? displayDay(order.neededBy, true) : "Unspecified"],
             ].map(([label, value]) => (
               <div key={label}>
@@ -179,7 +231,9 @@ export function Detail({
               </div>
             ))}
           </dl>
-          {order.neededBy && order.neededBy < order.due && <p className="notice">The customer requested completion before the service deadline.</p>}
+          {order.neededBy && order.neededBy < order.due && (
+            <p className="notice">The customer requested completion before the service deadline.</p>
+          )}
           {order.related.length > 0 && (
             <p className="notice">
               Possible duplicate of <strong>{order.related.join(", ")}</strong>. Verify both
@@ -193,7 +247,12 @@ export function Detail({
                 {order.holdReason ??
                   "The imported hold has no recorded reason. Confirm the reason before following up."}
               </p>
-              {followUp && <p>{date && followUp < date ? "Follow-up overdue since" : "Follow-up due"} {displayDay(followUp, true)}.</p>}
+              {followUp && (
+                <p>
+                  {date && followUp < date ? "Follow-up overdue since" : "Follow-up due"}{" "}
+                  {displayDay(followUp, true)}.
+                </p>
+              )}
               {isActive(order.heldFrom) ? (
                 <p>Resuming restores {stageLabel[order.heldFrom]}.</p>
               ) : (
@@ -202,17 +261,47 @@ export function Detail({
             </div>
           )}
           {preview && <p className="notice">Read-only date preview</p>}
-          {order.archivedAt && <p className="notice">Archived {displayDay(order.archivedAt.slice(0, 10), true)}</p>}
-          {!preview && !receipt && !mode && !pending && <div className="button-row">
-            {!order.archivedAt && order.stage !== "DELIVERED" && <button className="secondary" onClick={() => setMode("edit")}>Edit order</button>}
-            {!order.imported && !order.archivedAt && <button className="secondary" onClick={() => setMode("archive")}>Archive order</button>}
-            {order.archivedAt && <button className="secondary" onClick={() => setMode("restore")}>Restore order</button>}
-          </div>}
-          {!preview && !receipt && mode && <ManageOrder mode={mode} order={order} requiresKey={Boolean(result?.data?.requiresEditorKey)} refresh={refresh} cancel={() => setMode(null)} saved={message => { setReceipt(message); setMode(null); setDraftVersion(null); onSaved(); }} />}
+          {order.archivedAt && (
+            <p className="notice">Archived {displayDay(order.archivedAt.slice(0, 10), true)}</p>
+          )}
+          {!preview && !receipt && !mode && !pending && (
+            <div className="button-row">
+              {!order.archivedAt && order.stage !== "DELIVERED" && (
+                <button className="secondary" onClick={() => setMode("edit")}>
+                  Edit order
+                </button>
+              )}
+              {!order.imported && !order.archivedAt && (
+                <button className="secondary" onClick={() => setMode("archive")}>
+                  Archive order
+                </button>
+              )}
+              {order.archivedAt && (
+                <button className="secondary" onClick={() => setMode("restore")}>
+                  Restore order
+                </button>
+              )}
+            </div>
+          )}
+          {!preview && !receipt && mode && (
+            <ManageOrder
+              mode={mode}
+              order={order}
+              requiresKey={Boolean(result?.data?.requiresEditorKey)}
+              refresh={refresh}
+              cancel={() => setMode(null)}
+              saved={(message) => {
+                setReceipt(message);
+                setMode(null);
+                setDraftVersion(null);
+                onSaved();
+              }}
+            />
+          )}
           {!preview && !mode && !order.archivedAt && !receipt && order.stage !== "DELIVERED" && (
             <form className="action-form" onSubmit={submit}>
               <h3>Update order</h3>
-              {result.data?.requiresEditorKey && <p>Demo changes require an editor key.</p>}
+              {result?.data?.requiresEditorKey && <p>Demo changes require an editor key.</p>}
               <fieldset
                 disabled={pending || stale || Boolean(changedDuringEdit) || Boolean(result?.error)}
               >
@@ -229,11 +318,16 @@ export function Detail({
                     }}
                   />
                 </label>
-                {result.data?.requiresEditorKey && (
+                {result?.data?.requiresEditorKey && (
                   <label>
                     Demo editor key
-                    <input type="password" required autoComplete="off" value={editorKey}
-                      onChange={(event) => setEditorKey(event.target.value)} />
+                    <input
+                      type="password"
+                      required
+                      autoComplete="off"
+                      value={editorKey}
+                      onChange={(event) => setEditorKey(event.target.value)}
+                    />
                   </label>
                 )}
                 {holding && isActive(order.stage) && (
@@ -252,7 +346,7 @@ export function Detail({
                     className="primary"
                     disabled={
                       !actor.trim() ||
-                      (result.data?.requiresEditorKey && !editorKey) ||
+                      (result?.data?.requiresEditorKey && !editorKey) ||
                       (holding && !reason.trim()) ||
                       (order.stage === "ON_HOLD" && !isActive(order.heldFrom))
                     }
@@ -334,7 +428,10 @@ export function Detail({
             <Clock3 size={17} /> Change history
           </h3>
           <p className="muted">
-            {order?.imported ? "History starts with the imported snapshot." : "History begins at order creation."} Event times are shown in UTC.
+            {order?.imported
+              ? "History starts with the imported snapshot."
+              : "History begins at order creation."}{" "}
+            Event times are shown in UTC.
           </p>
           {result.data.history.length === 0 ? (
             <p>No changes recorded in PaperTrail.</p>
@@ -343,7 +440,14 @@ export function Detail({
               {result.data.history.map((e) => (
                 <li key={e.id}>
                   <strong>
-                    {({ create: "Order created", edit: "Customer information updated", archive: "Order archived", restore: "Order restored" } as Record<string,string>)[e.action] || (stageLabel[e.oldStage] + " → " + stageLabel[e.newStage])}
+                    {(
+                      {
+                        create: "Order created",
+                        edit: "Customer information updated",
+                        archive: "Order archived",
+                        restore: "Order restored",
+                      } as Record<string, string>
+                    )[e.action] || stageLabel[e.oldStage] + " → " + stageLabel[e.newStage]}
                   </strong>
                   <small>
                     {e.actor} · {new Date(e.timestamp).toISOString().replace("T", " ").slice(0, 19)}{" "}

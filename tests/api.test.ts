@@ -341,3 +341,36 @@ it("protects imports and audits versioned corrections, archive and restoration",
   expect(data.history[1].detail).toContain("2027-01-13 → 2027-01-12");
   expect(data.history[1].detail).not.toContain(edit.email);
 });
+
+it("previews the January 14 population without writes or changes to public tracking", async () => {
+  const orders = await testDb.order.findMany({ orderBy: { reference:"asc" } });
+  const publicInput = { reference:"PT-1003", email:"mei.tanaka@example.com" };
+  const baseline = await (await track(json(publicInput))).json();
+  const read = async (query = "") => (await list(new Request(base + query))).json();
+  const snapshot = await read("?asOf=2027-01-14");
+  expect(snapshot).toMatchObject({ businessDate:"2027-01-11", asOf:"2027-01-14", counts:{ total:12, open:11, late:8, atRisk:2, onTrack:1, delivered:1, onHold:2 } });
+  expect(snapshot.orders.filter((r: {urgency:string}) => r.urgency === "At risk").map((r: {reference:string}) => r.reference)).toEqual(["PT-1004","PT-1006"]);
+  expect((await read()).counts).toMatchObject({late:4,atRisk:4,onTrack:3});
+  const request = new Request(base + "?asOf=2027-01-14", { method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify(advance) });
+  expect((await action(request,context("PT-1001"))).status).toBe(400);
+  expect(await (await track(json(publicInput))).json()).toEqual(baseline);
+  expect(await testDb.order.findMany({orderBy:{reference:"asc"}})).toEqual(orders);
+  expect(await testDb.orderEvent.count()).toBe(0);
+});
+
+it("rolls back customer corrections and archival if their history cannot be recorded", async () => {
+  const { reference } = await (await create(json(intake))).json();
+  const original = await testDb.order.findUniqueOrThrow({ where:{reference} });
+  await testDb.$executeRawUnsafe("CREATE TRIGGER fail_management BEFORE INSERT ON OrderEvent BEGIN SELECT RAISE(ABORT,'fixture'); END");
+  try {
+    for (const fields of [
+      {action:"edit",customerName:"Other",email:"changed@example.com",neededBy:null},
+      {action:"archive",reason:"Withdrawn"},
+    ]) {
+      const response = await manage(json({...fields,actor:"Reviewer",expectedVersion:0}),context(reference));
+      expect(response.status).toBe(500);
+      expect(await testDb.order.findUniqueOrThrow({where:{reference}})).toEqual(original);
+      expect(await testDb.orderEvent.count({where:{orderReference:reference}})).toBe(1);
+    }
+  } finally { await testDb.$executeRawUnsafe("DROP TRIGGER fail_management"); }
+});

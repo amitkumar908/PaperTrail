@@ -8,9 +8,37 @@ export function duplicateFields({ email, service, receivedOn }: Order) {
 export function summarizeOrder(order: Order, today: string, related: string[]) {
   const due = dueDate(order);
   // Explicit staff projection keeps retry credentials out of all read responses.
-  const { reference, customerName, email, service, receivedOn, stage, stageSince, neededBy, heldFrom, holdReason, version } = order;
-  return { reference, customerName, email, service, receivedOn, stage, stageSince, neededBy, heldFrom, holdReason, version,
-    archivedAt: order.archivedAt ?? null, imported: Boolean(order.imported), due, urgency: urgency(order.stage, due, today), related };
+  const {
+    reference,
+    customerName,
+    email,
+    service,
+    receivedOn,
+    stage,
+    stageSince,
+    neededBy,
+    heldFrom,
+    holdReason,
+    version,
+  } = order;
+  return {
+    reference,
+    customerName,
+    email,
+    service,
+    receivedOn,
+    stage,
+    stageSince,
+    neededBy,
+    heldFrom,
+    holdReason,
+    version,
+    archivedAt: order.archivedAt ?? null,
+    imported: Boolean(order.imported),
+    due,
+    urgency: urgency(order.stage, due, today),
+    related,
+  };
 }
 
 export function summarize(orders: Order[], today: string) {
@@ -33,7 +61,7 @@ export function totals(rows: StaffOrder[]) {
     late: count("Late"),
     atRisk: count("At risk"),
     onTrack: count("On track"),
-    onHold: rows.filter(row => row.stage === "ON_HOLD").length,
+    onHold: rows.filter((row) => row.stage === "ON_HOLD").length,
     delivered,
   };
 }

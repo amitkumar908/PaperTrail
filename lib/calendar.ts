@@ -29,7 +29,9 @@ export function dueDate(order: Pick<Order, "receivedOn" | "service">): string {
 export function urgency(stage: Order["stage"], due: string, today: string): Urgency {
   if (stage === "DELIVERED") return "Delivered";
   if (due < today) return "Late";
-  return due <= (today >= "9999-12-29" ? "9999-12-31" : workingDaysAfter(today, RISK_WINDOW_DAYS)) ? "At risk" : "On track";
+  return due <= (today >= "9999-12-29" ? "9999-12-31" : workingDaysAfter(today, RISK_WINDOW_DAYS))
+    ? "At risk"
+    : "On track";
 }
 export function displayDay(day: string, long = false): string {
   return new Intl.DateTimeFormat("en-GB", {
@@ -69,9 +71,11 @@ export function shiftDay(value: string, offset: number) {
 }
 
 export function previewDate(value: string | null, base: string) {
-  if (!value) return base;
+  if (value === null) return base;
   try {
     if (value >= base && calendarDay(value)) return value;
-  } catch { /* Return the same validation message for malformed dates. */ }
+  } catch {
+    /* Return the same validation message for malformed dates. */
+  }
   throw new RequestError(400, "Choose the business date or a valid future calendar date.");
 }

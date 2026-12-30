@@ -320,3 +320,47 @@ it("requires attribution, reports a stale action and reloads the actual details"
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "TEST-01" }));
   });
 });
+
+it("enters and exits staff preview with every mutation control hidden", async () => {
+  const fetcher = vi.fn(async (url: string) => Response.json(url.endsWith("TEST-01")
+    ? { order: rows[0], businessDate:list.businessDate, history:[] } : list));
+  vi.stubGlobal("fetch", fetcher);
+  render(<Workspace/>);
+  fireEvent.click(await screen.findByRole("button",{name:"Next day"}));
+  await screen.findByText(/Previewing deadlines as of 12 January/);
+  expect(screen.queryByRole("button",{name:"+ Add order"})).toBeNull();
+  fireEvent.click(await screen.findByRole("button",{name:"TEST-01"}));
+  await screen.findByText("Read-only date preview");
+  expect(screen.queryByLabelText("Staff name")).toBeNull();
+  expect(screen.queryByRole("button",{name:"Edit order"})).toBeNull();
+  fireEvent.click(screen.getByRole("button",{name:"Close details"}));
+  fireEvent.click(screen.getByRole("button",{name:"Exit preview"}));
+  await screen.findByRole("button",{name:"+ Add order"});
+  expect(fetcher.mock.calls.every(([url]) => !url.endsWith("/actions"))).toBe(true);
+});
+
+it("recovers an uncertain intake result with exactly the original key and payload", async () => {
+  const bodies: string[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+    if (url === "/api/orders" && init?.method === "POST") {
+      bodies.push(String(init.body));
+      if (bodies.length === 1) throw new TypeError("Connection lost after sending");
+      return Response.json({ reference: "PT-1013" });
+    }
+    return Response.json(list);
+  }));
+  render(<Workspace/>);
+  await screen.findByText("TEST-01");
+  fireEvent.click(screen.getByRole("button",{name:"+ Add order"}));
+  fireEvent.change(screen.getByLabelText("Customer full name"),{target:{value:"Test Customer"}});
+  fireEvent.change(screen.getByLabelText("Email address"),{target:{value:"test@example.com"}});
+  fireEvent.change(screen.getByLabelText("Staff member name"),{target:{value:"Reviewer"}});
+  fireEvent.click(screen.getByRole("button",{name:"Create order"}));
+  await screen.findByRole("alert");
+  expect((screen.getByLabelText("Customer full name") as HTMLInputElement).value).toBe("Test Customer");
+  fireEvent.click(screen.getByRole("button",{name:"Retry submission"}));
+  await screen.findByRole("button",{name:"View newly created order"});
+  expect(bodies).toHaveLength(2);
+  expect(bodies[0]).toBe(bodies[1]);
+  expect(JSON.parse(bodies[1]).requestId).toMatch(/^[0-9a-f-]{36}$/);
+});

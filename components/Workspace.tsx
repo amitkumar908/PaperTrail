@@ -1,19 +1,18 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Navigation } from "./Navigation";
 import { RegisterOptions } from "./RegisterOptions";
 import { initialFilters, registerRows } from "@/lib/register";
 import {
-  Activity, PauseCircle, PackageCheck,
-
+  Activity,
+  PauseCircle,
+  PackageCheck,
   CheckCircle2,
   Clock3,
-
   Layers3,
   ListFilter,
   RotateCcw,
   Rows3,
-
   TriangleAlert,
 } from "lucide-react";
 import { stageLabel, stages, urgencies } from "@/lib/domain";
@@ -28,12 +27,23 @@ import { useOrderSync } from "./useOrderSync";
 import { MorningList } from "./MorningList";
 import type { RankedOrder } from "@/lib/priority";
 
-type ListData = { requiresEditorKey?: boolean; businessDate: string; counts: ReturnType<typeof totals> } & (
-  | { scope: "all"; orders: StaffOrder[] }
+type ListData = {
+  requiresEditorKey?: boolean;
+  businessDate: string;
+  counts: ReturnType<typeof totals>;
+} & (
+  | { scope: "all" | "archived"; orders: StaffOrder[] }
   | { scope: "queue"; orders: RankedOrder[] }
 );
 
-export function Workspace({ morning = false, archived = false }: { morning?: boolean; archived?: boolean }) {
+export function Workspace({
+  morning = false,
+  archived = false,
+}: {
+  morning?: boolean;
+  archived?: boolean;
+}) {
+  const addOpener = useRef<HTMLElement | null>(null);
   const [adding, setAdding] = useState(false);
   const [created, setCreated] = useState("");
   const [stage, setStage] = useState("");
@@ -49,19 +59,35 @@ export function Workspace({ morning = false, archived = false }: { morning?: boo
   if (archived) query.set("scope", "archived");
   if (morning) query.set("scope", "queue");
   if (preview.date) query.set("asOf", preview.date);
-  const result = useResource<ListData>(
-    "/api/orders?" + query,
-    revision,
-  );
+  const result = useResource<ListData>("/api/orders?" + query, revision);
   const data = result?.data;
+  const [calendarBase, setCalendarBase] = useState("");
+  if (data && data.businessDate !== calendarBase) setCalendarBase(data.businessDate);
   const counts = data?.scope === "queue" ? totals(data.orders) : data?.counts;
-  const filtered = Boolean(stage || urgency || search.trim() || options.service || options.receivedFrom || options.receivedTo || options.dueFrom || options.dueTo);
+  const filtered = Boolean(
+    stage ||
+      urgency ||
+      search.trim() ||
+      options.service ||
+      options.receivedFrom ||
+      options.receivedTo ||
+      options.dueFrom ||
+      options.dueTo,
+  );
   const matches = registerRows(data?.orders ?? [], search, options);
   function resetFilters() {
     setOptions(initialFilters);
     setStage("");
     setUrgency("");
     setSearch("");
+  }
+  function openAdd() {
+    addOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setAdding(true);
+  }
+  function closeAdd() {
+    setAdding(false);
+    requestAnimationFrame(() => addOpener.current?.focus());
   }
   function closeDetails() {
     setReference(null);
@@ -85,97 +111,160 @@ export function Workspace({ morning = false, archived = false }: { morning?: boo
 
   return (
     <div className="workspace">
-      <Navigation current={morning ? "/morning" : archived ? "/archived" : "/"} add={data && !preview.date ? () => setAdding(true) : undefined}/>
+      <Navigation
+        current={morning ? "/morning" : archived ? "/archived" : "/"}
+        add={data && !preview.date ? openAdd : undefined}
+      />
       <main className="main-area">
         <header className="topbar">
           <span>
             <span className="work-dot" />
             Internal operations
           </span>
-          {data && <BusinessDate base={data.businessDate} date={preview.date} select={preview.select} />}
+          {calendarBase && (
+            <BusinessDate base={calendarBase} date={preview.date} select={preview.select} />
+          )}
         </header>
         <div className="content">
-          {preview.date && <div className="preview-banner" role="status">Previewing deadlines as of {displayDay(preview.date, true)}. Read-only. <button className="secondary" onClick={() => preview.select("")}>Exit preview</button></div>}
+          {preview.date && (
+            <div className="preview-banner" role="status">
+              Previewing deadlines as of {displayDay(preview.date, true)}. Read-only.{" "}
+              <button className="secondary" onClick={() => preview.select("")}>
+                Exit preview
+              </button>
+            </div>
+          )}
           <div className="page-heading">
-            {!morning && !archived && !preview.date && <button className="primary add-order" disabled={!data} onClick={() => setAdding(true)}>+ Add order</button>}
+            {!morning && !archived && !preview.date && (
+              <button
+                className="primary add-order"
+                disabled={!data}
+                onClick={openAdd}
+              >
+                + Add order
+              </button>
+            )}
             <h1 id="workspace-title" tabIndex={-1}>
               {morning ? "Today’s 10" : archived ? "Archived orders" : "Order register"}
             </h1>
             <p>
               {morning
                 ? "The next ten open orders to work, in priority order."
-                : archived ? "Review archived cases and restore them to the active register." : "Review document orders, deadlines and stage changes."}
+                : archived
+                  ? "Review archived cases and restore them to the active register."
+                  : "Review document orders, deadlines and stage changes."}
             </p>
           </div>
-          {created && <div className="preview-banner" role="status">Order {created} created successfully. <button className="secondary" onClick={() => setReference(created)}>View newly created order</button></div>}
-          {!archived && <div className={"metrics" + (morning ? "" : " register-metrics")}>
-            {[
-              ...(!morning ? [{ title: "Total orders", value: counts?.total, icon: Rows3, tone: "blue" }] : []),
-              {
-                title: morning ? "Selected today" : "Open orders",
-                value:
-                  morning && data ? `${data.orders.length} of ${data.counts.open}` : counts?.open,
-                icon: Layers3,
-                tone: "blue",
-              },
-              {
-                title: morning ? "Late in queue" : "Late",
-                value: counts?.late,
-                icon: TriangleAlert,
-                tone: "red",
-              },
-              {
-                title: morning ? "At risk in queue" : "At risk",
-                value: counts?.atRisk,
-                icon: Clock3,
-                tone: "amber",
-              },
-              {
-                title: morning ? "On track in queue" : "On track",
-                value: counts?.onTrack,
-                icon: CheckCircle2,
-                tone: "green",
-              },
-              ...(!morning ? [
-                { title: "On hold", value: counts?.onHold, icon: PauseCircle, tone: "amber" },
-                { title: "Delivered", value: counts?.delivered, icon: PackageCheck, tone: "blue" },
-              ] : []),
-            ].map((m) => {
-              const content = (
-                <>
-                  <span className="metric-top">
-                    <span>{m.title}</span>
-                    <m.icon size={17} />
-                  </span>
-                  <strong id={`metric-count-${m.title.replaceAll(" ", "-")}`}>{m.value ?? "—"}</strong>
-                </>
-              );
-              if (morning)
-                return (
-                  <div key={m.title} className={"metric " + m.tone}>
-                    {content}
-                  </div>
+          {created && (
+            <div className="preview-banner" role="status">
+              Order {created} created successfully.{" "}
+              <button className="secondary" onClick={() => setReference(created)}>
+                View newly created order
+              </button>
+            </div>
+          )}
+          {!archived && (
+            <div className={"metrics" + (morning ? "" : " register-metrics")}>
+              {[
+                ...(!morning
+                  ? [{ title: "Total orders", value: counts?.total, icon: Rows3, tone: "blue" }]
+                  : []),
+                {
+                  title: morning ? "Selected today" : "Open orders",
+                  value:
+                    morning && data ? `${data.orders.length} of ${data.counts.open}` : counts?.open,
+                  icon: Layers3,
+                  tone: "blue",
+                },
+                {
+                  title: morning ? "Late in queue" : "Late",
+                  value: counts?.late,
+                  icon: TriangleAlert,
+                  tone: "red",
+                },
+                {
+                  title: morning ? "At risk in queue" : "At risk",
+                  value: counts?.atRisk,
+                  icon: Clock3,
+                  tone: "amber",
+                },
+                {
+                  title: morning ? "On track in queue" : "On track",
+                  value: counts?.onTrack,
+                  icon: CheckCircle2,
+                  tone: "green",
+                },
+                ...(!morning
+                  ? [
+                      { title: "On hold", value: counts?.onHold, icon: PauseCircle, tone: "amber" },
+                      {
+                        title: "Delivered",
+                        value: counts?.delivered,
+                        icon: PackageCheck,
+                        tone: "blue",
+                      },
+                    ]
+                  : []),
+              ].map((m) => {
+                const content = (
+                  <>
+                    <span className="metric-top">
+                      <span>{m.title}</span>
+                      <m.icon size={17} />
+                    </span>
+                    <strong id={`metric-count-${m.title.replaceAll(" ", "-")}`}>
+                      {m.value ?? "—"}
+                    </strong>
+                  </>
                 );
-              const stageValue = ({ "Open orders": "OPEN", "On hold": "ON_HOLD", Delivered: "DELIVERED" } as Record<string,string>)[m.title] || "";
-              const urgencyValue = ["Late","At risk","On track"].includes(m.title) ? m.title : "";
-              const active = m.title === "Total orders" ? !filtered : stage === stageValue && urgency === urgencyValue;
-              return (
-                <button
-                  key={m.title}
-                  className={"metric " + m.tone}
-                  aria-pressed={active}
-                  aria-label={m.title}
-                  aria-describedby={`metric-count-${m.title.replaceAll(" ", "-")}`}
-                  onClick={() => {
-                    if (m.title === "Total orders") resetFilters();
-                    else { setStage(stageValue); setUrgency(urgencyValue); }
-                  }}
-                >
-                  {content}
-                </button>
-              );
-            })}
-          </div>}
+                if (morning)
+                  return (
+                    <div key={m.title} className={"metric " + m.tone}>
+                      {content}
+                    </div>
+                  );
+                const stageValue =
+                  (
+                    {
+                      "Open orders": "OPEN",
+                      "On hold": "ON_HOLD",
+                      Delivered: "DELIVERED",
+                    } as Record<string, string>
+                  )[m.title] || "";
+                const urgencyValue = ["Late", "At risk", "On track"].includes(m.title)
+                  ? m.title
+                  : "";
+                const active =
+                  m.title === "Total orders"
+                    ? !filtered
+                    : stage === stageValue && urgency === urgencyValue;
+                return (
+                  <button
+                    key={m.title}
+                    className={"metric " + m.tone}
+                    aria-pressed={active}
+                    aria-label={m.title}
+                    aria-describedby={`metric-count-${m.title.replaceAll(" ", "-")}`}
+                    onClick={() => {
+                      if (m.title === "Total orders") resetFilters();
+                      else {
+                        setStage(stageValue);
+                        setUrgency(urgencyValue);
+                      }
+                    }}
+                  >
+                    {content}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          {!morning && !archived && (
+            <p className="metric-caption">
+              Urgency counts cover open orders. On hold includes cases across all three urgency
+              categories.
+            </p>
+          )}
           {morning ? (
             <MorningList
               businessDate={preview.date || data?.businessDate}
@@ -241,7 +330,7 @@ export function Workspace({ morning = false, archived = false }: { morning?: boo
                     ))}
                   </select>
                 </div>
-                <RegisterOptions filters={options} change={setOptions}/>
+                <RegisterOptions filters={options} change={setOptions} />
                 <button
                   className="reset"
                   disabled={!filtered && options.sort === "reference"}
@@ -254,7 +343,11 @@ export function Workspace({ morning = false, archived = false }: { morning?: boo
               {feedback}
               {data &&
                 (matches.length ? (
-                  <OrderTable date={preview.date || data.businessDate} rows={matches} open={setReference} />
+                  <OrderTable
+                    date={preview.date || data.businessDate}
+                    rows={matches}
+                    open={setReference}
+                  />
                 ) : (
                   <div className="empty">
                     <p>
@@ -262,7 +355,11 @@ export function Workspace({ morning = false, archived = false }: { morning?: boo
                         ? "No orders match your current search and filters."
                         : "There are no orders in the register."}
                     </p>
-                    {!archived && !preview.date && <button className="secondary" onClick={() => setAdding(true)}>+ Add order</button>}
+                    {!archived && !preview.date && (
+                      <button className="secondary" onClick={openAdd}>
+                        + Add order
+                      </button>
+                    )}
                     {filtered && (
                       <button className="secondary" onClick={resetFilters}>
                         Clear all filters
@@ -279,7 +376,19 @@ export function Workspace({ morning = false, archived = false }: { morning?: boo
           </p>
         </div>
       </main>
-      {adding && !preview.date && data && <AddOrder today={data.businessDate} requiresKey={Boolean(data.requiresEditorKey)} onClose={() => setAdding(false)} onCreated={ref => { setAdding(false); setCreated(ref); resetFilters(); changed(); }} />}
+      {adding && !preview.date && data && (
+        <AddOrder
+          today={data.businessDate}
+          requiresKey={Boolean(data.requiresEditorKey)}
+          onClose={closeAdd}
+          onCreated={(ref) => {
+            setAdding(false);
+            setCreated(ref);
+            resetFilters();
+            changed();
+          }}
+        />
+      )}
       {reference && (
         <Detail
           preview={preview.date}
