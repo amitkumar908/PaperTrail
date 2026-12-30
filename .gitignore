@@ -11,3 +11,8 @@ next-env.d.ts
 PaperTrail_Codex_Prompt.md
 .dist/
 /dist/
+/interview-preparation/
+/submission-preparation/
+/AUDIT_REPORT.md
+/FINAL_REVIEW.md
+*.dpapi
