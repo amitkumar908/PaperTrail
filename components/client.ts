@@ -16,10 +16,13 @@ export async function requestJson<T>(url: string, options?: RequestInit): Promis
   }
   return response.json();
 }
-export function postJson<T>(url: string, value: unknown, signal?: AbortSignal) {
+export function postJson<T>(url: string, value: unknown, signal?: AbortSignal, editorKey?: string) {
   return requestJson<T>(url, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      ...(editorKey && { Authorization: "Bearer " + editorKey }),
+    },
     body: JSON.stringify(value),
     signal,
   });

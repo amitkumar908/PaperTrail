@@ -27,6 +27,7 @@ interface HistoryItem {
   holdReason: string | null;
 }
 interface Details {
+  requiresEditorKey?: boolean;
   businessDate: string;
   order: StaffOrder & { timing: string };
   history: HistoryItem[];
@@ -49,6 +50,7 @@ export function Detail({
   const url = "/api/orders/" + encodeURIComponent(reference);
   const result = useResource<Details>(url, revision);
   const [actor, setActor] = useState("");
+  const [editorKey, setEditorKey] = useState("");
   const [reason, setReason] = useState("");
   const [holding, setHolding] = useState(false);
   const [pending, setPending] = useState(false);
@@ -85,7 +87,7 @@ export function Detail({
     setPending(true);
     setMessage("");
     try {
-      await postJson(url + "/actions", input);
+      await postJson(url + "/actions", input, undefined, result?.data?.requiresEditorKey ? editorKey : undefined);
     } catch (error) {
       submissionLocked.current = false;
       setMessage(
@@ -99,6 +101,7 @@ export function Detail({
       setPending(false);
     }
     const destination = transition(order, input).stage;
+    setEditorKey("");
     setReceipt(`Saved ${stageLabel[order.stage]} → ${stageLabel[destination]} to order history.`);
     setDraftVersion(null);
     onSaved();
@@ -185,6 +188,7 @@ export function Detail({
           {!receipt && order.stage !== "DELIVERED" && (
             <form className="action-form" onSubmit={submit}>
               <h3>Update order</h3>
+              {result.data?.requiresEditorKey && <p>Demo changes require an editor key.</p>}
               <fieldset
                 disabled={pending || stale || Boolean(changedDuringEdit) || Boolean(result?.error)}
               >
@@ -201,6 +205,13 @@ export function Detail({
                     }}
                   />
                 </label>
+                {result.data?.requiresEditorKey && (
+                  <label>
+                    Demo editor key
+                    <input type="password" required autoComplete="off" value={editorKey}
+                      onChange={(event) => setEditorKey(event.target.value)} />
+                  </label>
+                )}
                 {holding && isActive(order.stage) && (
                   <label>
                     Hold reason
@@ -217,6 +228,7 @@ export function Detail({
                     className="primary"
                     disabled={
                       !actor.trim() ||
+                      (result.data?.requiresEditorKey && !editorKey) ||
                       (holding && !reason.trim()) ||
                       (order.stage === "ON_HOLD" && !isActive(order.heldFrom))
                     }
