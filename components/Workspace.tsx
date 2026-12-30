@@ -1,72 +1,207 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { Activity, ArrowUpRight, CalendarDays, CheckCircle2, ChevronRight, Clock3, FolderOpen, Layers3, ListFilter, RotateCcw, Rows3, Sunrise, TriangleAlert } from "lucide-react";
-import { stageLabel, stages, serviceLabel, urgencies } from "@/lib/domain";
+import {
+  Activity,
+  ArrowUpRight,
+  CalendarDays,
+  CheckCircle2,
+  Clock3,
+  FolderOpen,
+  Layers3,
+  ListFilter,
+  RotateCcw,
+  Rows3,
+  Sunrise,
+  TriangleAlert,
+} from "lucide-react";
+import { stageLabel, stages, urgencies } from "@/lib/domain";
 import { displayDay } from "@/lib/calendar";
 import type { StaffOrder, totals } from "@/lib/orders";
 import { Brand } from "./Brand";
-import { Status } from "./Status";
+import { OrderTable } from "./OrderTable";
 import { Detail } from "./Detail";
 import { useResource } from "./client";
 import { MorningList } from "./MorningList";
 import type { RankedOrder } from "@/lib/priority";
 
-type ListData = {businessDate:string; counts:ReturnType<typeof totals>} &
-  ({scope:"all"; orders:StaffOrder[]} | {scope:"queue"; orders:RankedOrder[]});
+type ListData = { businessDate: string; counts: ReturnType<typeof totals> } & (
+  | { scope: "all"; orders: StaffOrder[] }
+  | { scope: "queue"; orders: RankedOrder[] }
+);
 
-export function Workspace({morning = false}: {morning?:boolean}) {
+export function Workspace({ morning = false }: { morning?: boolean }) {
   const [stage, setStage] = useState("");
   const [urgency, setUrgency] = useState("");
   const [reference, setReference] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
   const query = new URLSearchParams();
-  if (stage) query.set("stage",stage);
-  if (urgency) query.set("urgency",urgency);
-  const result = useResource<ListData>("/api/orders?" + (morning ? "scope=queue" : query), revision);
+  if (stage) query.set("stage", stage);
+  if (urgency) query.set("urgency", urgency);
+  const result = useResource<ListData>(
+    "/api/orders?" + (morning ? "scope=queue" : query),
+    revision,
+  );
   const data = result?.data;
-  const refresh = () => setRevision(r => r + 1);
-  const feedback = !result ? <p className="empty" role="status">Loading orders…</p> :
-    result.error && <p className="empty" role="alert">{result.error} <button onClick={refresh}>Retry</button></p>;
+  const refresh = () => setRevision((r) => r + 1);
+  const feedback = !result ? (
+    <p className="empty" role="status">
+      Loading orders…
+    </p>
+  ) : (
+    result.error && (
+      <p className="empty" role="alert">
+        {result.error} <button onClick={refresh}>Retry</button>
+      </p>
+    )
+  );
 
-  return <div className="workspace">
-    <aside className="sidebar"><Brand/>
-      <nav aria-label="Operations views"><span className="nav-label">Workspace</span>
-        <Link className={"nav-item" + (!morning ? " current" : "")} aria-current={!morning ? "page" : undefined} href="/"><Rows3 size={18}/>All orders</Link>
-        <Link className={"nav-item" + (morning ? " current" : "")} aria-current={morning ? "page" : undefined} href="/morning"><Sunrise size={18}/>Today’s 10</Link>
-      </nav>
-      <div className="side-bottom"><Link prefetch={false} className="nav-item portal" href="/track"><FolderOpen size={18}/>Customer tracking<ArrowUpRight size={15}/></Link></div>
-    </aside>
-    <main className="main-area">
-      <header className="topbar"><span><span className="work-dot"/>Operations workspace</span><span className="date"><CalendarDays size={15}/>{data ? displayDay(data.businessDate,true) : "Business date"} </span></header>
-      <div className="content"><div className="page-heading"><h1>{morning ? "Today’s 10" : "Order register"}</h1>
-        <p>{morning ? "The next ten open orders to work, in priority order." : "Review document orders, deadlines and stage changes."}</p></div>
-        <div className="metrics">{[
-          {title:"Open orders",value:data?.counts.open,icon:Layers3,tone:"blue"},
-          {title:"Late",value:data?.counts.late,icon:TriangleAlert,tone:"red"},
-          {title:"At risk",value:data?.counts.atRisk,icon:Clock3,tone:"amber"},
-          {title:"On track",value:data?.counts.onTrack,icon:CheckCircle2,tone:"green"},
-        ].map(m => <div key={m.title} className={"metric " + m.tone}><div className="metric-top"><span>{m.title}</span><m.icon size={17}/></div><strong>{m.value ?? "—"}</strong></div>)}</div>
-        {morning ? <MorningList rows={data?.scope === "queue" ? data.orders : undefined} open={setReference}>{feedback}</MorningList> :
-        <section className="panel" aria-label="Order register">
-          <div className="panel-head"><div><h2>All orders</h2><p>{data ? `${data.counts.total} total · ${data.counts.delivered} delivered` : "Order list"}</p></div><Rows3 size={19}/></div>
-          <div className="filters"><ListFilter size={17} aria-hidden="true"/><label>Stage<select value={stage} onChange={e => setStage(e.target.value)}><option value="">All stages</option>{stages.map(s => <option key={s} value={s}>{stageLabel[s]}</option>)}</select></label>
-            <label>Urgency<select value={urgency} onChange={e => setUrgency(e.target.value)}><option value="">All urgency</option>{urgencies.map(s => <option key={s}>{s}</option>)}</select></label>
-            <button className="reset" disabled={!stage && !urgency} onClick={() => {setStage(""); setUrgency("");}}><RotateCcw size={13}/>Reset</button></div>
-          {feedback}
-          {data && (data.orders.length ? <div className="table-wrap"><table><thead><tr>{["Reference","Customer / Service","Stage","Service due","Urgency","Requested by"].map(s => <th key={s}>{s}</th>)}</tr></thead>
-            <tbody>{data.orders.map(row => <tr key={row.reference}>
-              <td data-label="Reference"><button className="ref-link" onClick={() => setReference(row.reference)}>{row.reference}<ChevronRight size={13}/></button>
-              {!!row.related.length && <small className="duplicate">Check {row.related.join(", ")}</small>}</td>
-              <td data-label="Customer / Service"><strong>{row.customerName}</strong><small>{serviceLabel[row.service]}</small></td>
-              <td data-label="Stage"><span className="stage">{stageLabel[row.stage]}</span></td>
-              <td data-label="Service due">{displayDay(row.due)}</td><td data-label="Urgency"><Status value={row.urgency}/></td>
-              <td data-label="Requested by">{row.neededBy ? displayDay(row.neededBy) : "—"}</td>
-            </tr>)}</tbody></table></div> : <p className="empty">No orders match these filters.</p>)}
-        </section>}
-        <p className="date-note"><Activity size={14}/>Deadlines and stage dates use the workspace business date. Audit events use actual server time.</p>
-      </div>
-    </main>
-    {reference && <Detail key={reference} reference={reference} revision={revision} refresh={refresh} onClose={() => setReference(null)}/>}
-  </div>;
+  return (
+    <div className="workspace">
+      <aside className="sidebar">
+        <Brand />
+        <nav aria-label="Operations views">
+          <span className="nav-label">Workspace</span>
+          <Link
+            className={"nav-item" + (!morning ? " current" : "")}
+            aria-current={!morning ? "page" : undefined}
+            href="/"
+          >
+            <Rows3 size={18} />
+            All orders
+          </Link>
+          <Link
+            className={"nav-item" + (morning ? " current" : "")}
+            aria-current={morning ? "page" : undefined}
+            href="/morning"
+          >
+            <Sunrise size={18} />
+            Today’s 10
+          </Link>
+        </nav>
+        <div className="side-bottom">
+          <Link prefetch={false} className="nav-item portal" href="/track">
+            <FolderOpen size={18} />
+            Customer tracking
+            <ArrowUpRight size={15} />
+          </Link>
+        </div>
+      </aside>
+      <main className="main-area">
+        <header className="topbar">
+          <span>
+            <span className="work-dot" />
+            Internal operations
+          </span>
+          <span className="date">
+            <CalendarDays size={15} />
+            {data ? displayDay(data.businessDate, true) : "Business date"}{" "}
+          </span>
+        </header>
+        <div className="content">
+          <div className="page-heading">
+            <h1>{morning ? "Today’s 10" : "Order register"}</h1>
+            <p>
+              {morning
+                ? "The next ten open orders to work, in priority order."
+                : "Review document orders, deadlines and stage changes."}
+            </p>
+          </div>
+          <div className="metrics">
+            {[
+              { title: "Open orders", value: data?.counts.open, icon: Layers3, tone: "blue" },
+              { title: "Late", value: data?.counts.late, icon: TriangleAlert, tone: "red" },
+              { title: "At risk", value: data?.counts.atRisk, icon: Clock3, tone: "amber" },
+              { title: "On track", value: data?.counts.onTrack, icon: CheckCircle2, tone: "green" },
+            ].map((m) => (
+              <div key={m.title} className={"metric " + m.tone}>
+                <div className="metric-top">
+                  <span>{m.title}</span>
+                  <m.icon size={17} />
+                </div>
+                <strong>{m.value ?? "—"}</strong>
+              </div>
+            ))}
+          </div>
+          {morning ? (
+            <MorningList
+              rows={data?.scope === "queue" ? data.orders : undefined}
+              open={setReference}
+            >
+              {feedback}
+            </MorningList>
+          ) : (
+            <section className="panel" aria-label="Order register">
+              <div className="panel-head">
+                <div>
+                  <h2>All orders</h2>
+                  <p>
+                    {data
+                      ? `${data.counts.total} total · ${data.counts.delivered} delivered`
+                      : "Order list"}
+                  </p>
+                </div>
+                <Rows3 size={19} />
+              </div>
+              <div className="filters">
+                <ListFilter size={17} aria-hidden="true" />
+                <div className="filter-field">
+                  <label htmlFor="stage">Stage</label>
+                  <select id="stage" value={stage} onChange={(e) => setStage(e.target.value)}>
+                    <option value="">All stages</option>
+                    {stages.map((s) => (
+                      <option key={s} value={s}>
+                        {stageLabel[s]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="filter-field">
+                  <label htmlFor="urgency">Urgency</label>
+                  <select id="urgency" value={urgency} onChange={(e) => setUrgency(e.target.value)}>
+                    <option value="">All urgencies</option>
+                    {urgencies.map((s) => (
+                      <option key={s}>{s}</option>
+                    ))}
+                  </select>
+                </div>
+                <button
+                  className="reset"
+                  disabled={!stage && !urgency}
+                  onClick={() => {
+                    setStage("");
+                    setUrgency("");
+                  }}
+                >
+                  <RotateCcw size={13} />
+                  Reset
+                </button>
+              </div>
+              {feedback}
+              {data &&
+                (data.orders.length ? (
+                  <OrderTable rows={data.orders} open={setReference} />
+                ) : (
+                  <p className="empty">No orders match these filters.</p>
+                ))}
+            </section>
+          )}
+          <p className="date-note">
+            <Activity size={14} />
+            Deadlines and stage dates use the workspace business date. Audit events use actual
+            server time.
+          </p>
+        </div>
+      </main>
+      {reference && (
+        <Detail
+          key={reference}
+          reference={reference}
+          revision={revision}
+          refresh={refresh}
+          onClose={() => setReference(null)}
+        />
+      )}
+    </div>
+  );
 }

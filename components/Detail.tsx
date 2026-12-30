@@ -1,7 +1,14 @@
 "use client";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowRight, Clock3, X } from "lucide-react";
-import { isActive, nextStage, serviceLabel, stageLabel, type ActionInput, type Stage } from "@/lib/domain";
+import {
+  isActive,
+  nextStage,
+  serviceLabel,
+  stageLabel,
+  type ActionInput,
+  type Stage,
+} from "@/lib/domain";
 import { displayDay } from "@/lib/calendar";
 import { ACTOR_LIMIT, REASON_LIMIT } from "@/lib/validation";
 import type { StaffOrder } from "@/lib/orders";
@@ -9,13 +16,29 @@ import { ApiError, postJson, useResource } from "./client";
 import { Status } from "./Status";
 
 interface HistoryItem {
-  id: number; oldStage: Stage; newStage: Stage; actor: string; timestamp: string;
-  action: string; holdReason: string | null;
+  id: number;
+  oldStage: Stage;
+  newStage: Stage;
+  actor: string;
+  timestamp: string;
+  action: string;
+  holdReason: string | null;
 }
-interface Details {order: StaffOrder; history: HistoryItem[]}
+interface Details {
+  order: StaffOrder;
+  history: HistoryItem[];
+}
 
-export function Detail({reference, revision, refresh, onClose}: {
-  reference:string; revision:number; refresh:()=>void; onClose:()=>void;
+export function Detail({
+  reference,
+  revision,
+  refresh,
+  onClose,
+}: {
+  reference: string;
+  revision: number;
+  refresh: () => void;
+  onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const url = "/api/orders/" + encodeURIComponent(reference);
@@ -36,56 +59,205 @@ export function Detail({reference, revision, refresh, onClose}: {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!order || pending || stale) return;
-    const action: ActionInput["action"] = order.stage === "ON_HOLD" ? "resume" : holding ? "hold" : "advance";
+    const action: ActionInput["action"] =
+      order.stage === "ON_HOLD" ? "resume" : holding ? "hold" : "advance";
     setPending(true);
     setMessage("");
     try {
-      await postJson(url + "/actions", {actor, action, expectedVersion: order.version, ...(action === "hold" && {reason})});
+      await postJson(url + "/actions", {
+        actor,
+        action,
+        expectedVersion: order.version,
+        ...(action === "hold" && { reason }),
+      });
       setMessage("Change saved to order history.");
       setHolding(false);
       setReason("");
       refresh();
     } catch (error) {
-      setMessage(error instanceof ApiError ? error.message : "Could not confirm the change. Refresh to check its status.");
+      setMessage(
+        error instanceof ApiError
+          ? error.message
+          : "Could not confirm the change. Refresh to check its status.",
+      );
       setStale(!(error instanceof ApiError) || error.status === 409);
-    } finally { setPending(false); }
+    } finally {
+      setPending(false);
+    }
   }
 
-  return <dialog ref={dialog} className="detail" aria-labelledby="detail-heading" onCancel={event => {event.preventDefault(); onClose();}}>
-    <div className="sheet-top"><span className="overline">Order details</span><button autoFocus className="icon-button" aria-label="Close details" onClick={onClose}><X size={19}/></button></div>
-    <h2 id="detail-heading">{reference}</h2>
-    {!result && <p role="status">Loading details…</p>}
-    {result?.error && <p role="alert">{result.error} <button onClick={refresh}>Retry</button></p>}
-    {order && <>
-      <p className="subtitle">{order.customerName} · {serviceLabel[order.service]}</p>
-      <div className="detail-tags"><span className="stage">{stageLabel[order.stage]}</span><Status value={order.urgency}/></div>
-      <dl className="facts">{[
-        ["Received",displayDay(order.receivedOn,true)], ["Service due",displayDay(order.due,true)],
-        ["At stage since",displayDay(order.stageSince,true)], ["Requested by",order.neededBy ? displayDay(order.neededBy,true) : "Unspecified"],
-      ].map(([label,value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
-      {order.related.length > 0 && <p className="notice">Possible duplicate of <strong>{order.related.join(", ")}</strong>. Verify both references before doing duplicate work.</p>}
-      {order.stage === "ON_HOLD" && <div className="notice"><strong>On hold</strong><p>{order.holdReason ?? "The imported hold has no recorded reason. Confirm the reason before following up."}</p>
-        {isActive(order.heldFrom) ? <p>Resuming restores {stageLabel[order.heldFrom]}.</p> : <p>The prior stage needs review before resuming.</p>}</div>}
-      {order.stage !== "DELIVERED" && <form className="action-form" onSubmit={submit}>
-        <h3>Update order</h3>
-        <fieldset disabled={pending || stale}>
-          <label>Staff name<input required maxLength={ACTOR_LIMIT} value={actor} placeholder="Enter your name" onChange={e => setActor(e.target.value)}/></label>
-          {holding && <label>Hold reason<textarea required maxLength={REASON_LIMIT} value={reason} onChange={e => setReason(e.target.value)}/></label>}
-          <div className="button-row"><button className="primary" disabled={!actor.trim() || (holding && !reason.trim()) || (order.stage === "ON_HOLD" && !isActive(order.heldFrom))}>
-            {pending ? "Saving…" : holding ? "Confirm hold" : order.stage === "ON_HOLD" ? "Resume to " + (order.heldFrom ? stageLabel[order.heldFrom] : "prior stage") :
-              isActive(order.stage) ? "Mark as " + stageLabel[nextStage[order.stage]].toLowerCase() : "Update"}<ArrowRight size={15}/></button>
-            {isActive(order.stage) && <button type="button" className="secondary" onClick={() => setHolding(!holding)}>{holding ? "Cancel hold" : "Place on hold"}</button>}</div>
-        </fieldset>
-      </form>}
-      {order.stage === "DELIVERED" && <p>This order is complete.</p>}
-    </>}
-    <div role="status">{message} {stale && <button className="secondary" onClick={() => {setStale(false); setMessage(""); setHolding(false); setReason(""); refresh();}}>Refresh details</button>}</div>
-    {result?.data && <section className="history"><h3><Clock3 size={17}/> Change history</h3>
-      <p className="muted">History starts with the imported snapshot. Event times are shown in UTC.</p>
-      {result.data.history.length === 0 ? <p>No changes recorded in PaperTrail.</p> :
-        <ol>{result.data.history.map(e => <li key={e.id}><strong>{stageLabel[e.oldStage]} → {stageLabel[e.newStage]}</strong>
-        <small>{e.actor} · {new Date(e.timestamp).toISOString().replace("T"," ").slice(0,19)} UTC</small>
-        {e.holdReason && <p>{e.holdReason}</p>}</li>)}</ol>}
-    </section>}
-  </dialog>;
+  return (
+    <dialog
+      ref={dialog}
+      className="detail"
+      aria-labelledby="detail-heading"
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+    >
+      <div className="sheet-top">
+        <span className="overline">Order details</span>
+        <button autoFocus className="icon-button" aria-label="Close details" onClick={onClose}>
+          <X size={19} />
+        </button>
+      </div>
+      <h2 id="detail-heading">{reference}</h2>
+      {!result && <p role="status">Loading details…</p>}
+      {result?.error && (
+        <p role="alert">
+          {result.error} <button onClick={refresh}>Retry</button>
+        </p>
+      )}
+      {order && (
+        <>
+          <p className="subtitle">
+            {order.customerName} · {serviceLabel[order.service]}
+          </p>
+          <div className="detail-tags">
+            <span className="stage">{stageLabel[order.stage]}</span>
+            <Status value={order.urgency} />
+          </div>
+          <dl className="facts">
+            {[
+              ["Received", displayDay(order.receivedOn, true)],
+              ["Service due", displayDay(order.due, true)],
+              ["At stage since", displayDay(order.stageSince, true)],
+              ["Requested by", order.neededBy ? displayDay(order.neededBy, true) : "Unspecified"],
+            ].map(([label, value]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
+          {order.related.length > 0 && (
+            <p className="notice">
+              Possible duplicate of <strong>{order.related.join(", ")}</strong>. Verify both
+              references before doing duplicate work.
+            </p>
+          )}
+          {order.stage === "ON_HOLD" && (
+            <div className="notice">
+              <strong>On hold</strong>
+              <p>
+                {order.holdReason ??
+                  "The imported hold has no recorded reason. Confirm the reason before following up."}
+              </p>
+              {isActive(order.heldFrom) ? (
+                <p>Resuming restores {stageLabel[order.heldFrom]}.</p>
+              ) : (
+                <p>The prior stage needs review before resuming.</p>
+              )}
+            </div>
+          )}
+          {order.stage !== "DELIVERED" && (
+            <form className="action-form" onSubmit={submit}>
+              <h3>Update order</h3>
+              <fieldset disabled={pending || stale}>
+                <label>
+                  Staff name
+                  <input
+                    required
+                    maxLength={ACTOR_LIMIT}
+                    value={actor}
+                    placeholder="Enter your name"
+                    onChange={(e) => setActor(e.target.value)}
+                  />
+                </label>
+                {holding && (
+                  <label>
+                    Hold reason
+                    <textarea
+                      required
+                      maxLength={REASON_LIMIT}
+                      value={reason}
+                      onChange={(e) => setReason(e.target.value)}
+                    />
+                  </label>
+                )}
+                <div className="button-row">
+                  <button
+                    className="primary"
+                    disabled={
+                      !actor.trim() ||
+                      (holding && !reason.trim()) ||
+                      (order.stage === "ON_HOLD" && !isActive(order.heldFrom))
+                    }
+                  >
+                    {pending
+                      ? "Saving…"
+                      : holding
+                        ? "Confirm hold"
+                        : order.stage === "ON_HOLD"
+                          ? "Resume to " +
+                            (order.heldFrom ? stageLabel[order.heldFrom] : "prior stage")
+                          : isActive(order.stage)
+                            ? "Mark as " + stageLabel[nextStage[order.stage]].toLowerCase()
+                            : "Update"}
+                    <ArrowRight size={15} />
+                  </button>
+                  {isActive(order.stage) && (
+                    <button
+                      type="button"
+                      className="secondary"
+                      onClick={() => setHolding(!holding)}
+                    >
+                      {holding ? "Cancel hold" : "Place on hold"}
+                    </button>
+                  )}
+                </div>
+              </fieldset>
+            </form>
+          )}
+          {order.stage === "DELIVERED" && <p>This order is complete.</p>}
+        </>
+      )}
+      <div role="status">
+        {message}{" "}
+        {stale && (
+          <button
+            className="secondary"
+            onClick={() => {
+              setStale(false);
+              setMessage("");
+              setHolding(false);
+              setReason("");
+              refresh();
+            }}
+          >
+            Refresh details
+          </button>
+        )}
+      </div>
+      {result?.data && (
+        <section className="history">
+          <h3>
+            <Clock3 size={17} /> Change history
+          </h3>
+          <p className="muted">
+            History starts with the imported snapshot. Event times are shown in UTC.
+          </p>
+          {result.data.history.length === 0 ? (
+            <p>No changes recorded in PaperTrail.</p>
+          ) : (
+            <ol>
+              {result.data.history.map((e) => (
+                <li key={e.id}>
+                  <strong>
+                    {stageLabel[e.oldStage]} → {stageLabel[e.newStage]}
+                  </strong>
+                  <small>
+                    {e.actor} · {new Date(e.timestamp).toISOString().replace("T", " ").slice(0, 19)}{" "}
+                    UTC
+                  </small>
+                  {e.holdReason && <p>{e.holdReason}</p>}
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
+      )}
+    </dialog>
+  );
 }

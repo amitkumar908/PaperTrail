@@ -4,16 +4,25 @@ export type Stage = (typeof stages)[number];
 export type ActiveStage = (typeof activeStages)[number];
 
 export const nextStage: Record<ActiveStage, Stage> = {
-  RECEIVED: "DOCS_CHECKED", DOCS_CHECKED: "SUBMITTED", SUBMITTED: "ISSUED", ISSUED: "DELIVERED",
+  RECEIVED: "DOCS_CHECKED",
+  DOCS_CHECKED: "SUBMITTED",
+  SUBMITTED: "ISSUED",
+  ISSUED: "DELIVERED",
 };
 export const stageLabel: Record<Stage, string> = {
-  RECEIVED: "Received", DOCS_CHECKED: "Documents checked", SUBMITTED: "Submitted",
-  ISSUED: "Issued", DELIVERED: "Delivered", ON_HOLD: "On hold",
+  RECEIVED: "Received",
+  DOCS_CHECKED: "Documents checked",
+  SUBMITTED: "Submitted",
+  ISSUED: "Issued",
+  DELIVERED: "Delivered",
+  ON_HOLD: "On hold",
 };
 export const serviceDays = { POLICE_CERT: 10, APOSTILLE: 7, FINGERPRINT: 3 } as const;
 export type Service = keyof typeof serviceDays;
 export const serviceLabel: Record<Service, string> = {
-  POLICE_CERT: "Police certificate", APOSTILLE: "Apostille", FINGERPRINT: "Fingerprint",
+  POLICE_CERT: "Police certificate",
+  APOSTILLE: "Apostille",
+  FINGERPRINT: "Fingerprint",
 };
 export const urgencies = ["Late", "At risk", "On track", "Delivered"] as const;
 export type Urgency = (typeof urgencies)[number];
@@ -38,10 +47,15 @@ export interface ActionInput {
   reason?: string;
 }
 export class RequestError extends Error {
-  constructor(public status: number, message: string) { super(message); }
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message);
+  }
 }
 export function isActive(stage: Stage | null): stage is ActiveStage {
-  return activeStages.some(value => value === stage);
+  return activeStages.some((value) => value === stage);
 }
 type WorkflowState = Pick<Order, "stage" | "heldFrom" | "holdReason">;
 

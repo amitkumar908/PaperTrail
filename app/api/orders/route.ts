@@ -13,17 +13,26 @@ export function GET(request: Request) {
     const stage = params.get("stage");
     const urgency = params.get("urgency");
     const scope = params.get("scope");
-    if ([...params.keys()].some(key => !["stage", "urgency", "scope"].includes(key) || params.getAll(key).length > 1) ||
-        (scope !== null && (scope !== "queue" || params.size !== 1)) ||
-        (stage !== null && !stages.some(value => value === stage)) ||
-        (urgency !== null && !urgencies.some(value => value === urgency))) {
+    if (
+      [...params.keys()].some(
+        (key) => !["stage", "urgency", "scope"].includes(key) || params.getAll(key).length > 1,
+      ) ||
+      (scope !== null && (scope !== "queue" || params.size !== 1)) ||
+      (stage !== null && !stages.some((value) => value === stage)) ||
+      (urgency !== null && !urgencies.some((value) => value === urgency))
+    ) {
       throw new RequestError(400, "Invalid order filters.");
     }
     const date = businessDate();
-    const rows = summarize(await db.order.findMany({orderBy: {reference: "asc"}}), date);
-    const summary = {businessDate: date, counts: totals(rows)};
-    if (scope === "queue") return {...summary, scope, orders: morningQueue(rows)};
-    return { ...summary, scope: "all",
-      orders: rows.filter(row => (!stage || row.stage === stage) && (!urgency || row.urgency === urgency)) };
+    const rows = summarize(await db.order.findMany({ orderBy: { reference: "asc" } }), date);
+    const summary = { businessDate: date, counts: totals(rows) };
+    if (scope === "queue") return { ...summary, scope, orders: morningQueue(rows) };
+    return {
+      ...summary,
+      scope: "all",
+      orders: rows.filter(
+        (row) => (!stage || row.stage === stage) && (!urgency || row.urgency === urgency),
+      ),
+    };
   });
 }

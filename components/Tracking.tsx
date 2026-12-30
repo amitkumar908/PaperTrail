@@ -29,33 +29,105 @@ export function Tracking() {
     active.current = controller;
     setPending(true);
     try {
-      const data = await postJson<TrackingResult>("/api/track", {reference, email}, controller.signal);
+      const data = await postJson<TrackingResult>(
+        "/api/track",
+        { reference, email },
+        controller.signal,
+      );
       if (!controller.signal.aborted) setResult(data);
     } catch (err) {
-      if (!controller.signal.aborted) setError(err instanceof ApiError ? err.message : "Could not look up your order. Try again.");
+      if (!controller.signal.aborted)
+        setError(
+          err instanceof ApiError ? err.message : "Could not look up your order. Try again.",
+        );
     } finally {
       if (!controller.signal.aborted) setPending(false);
     }
   }
 
-  return <div className="tracking-page">
-    <header className="tracking-bar"><Brand/><Link href="/" prefetch={false}>Staff workspace <ArrowUpRight size={15}/></Link></header>
-    <main className="tracking-main">
-      <div className="tracking-heading"><span className="tracking-symbol"><FileSearch size={25}/></span>
-        <h1>Track your order</h1><p>Enter the reference and email address used for your document order.</p></div>
-      <div className="tracking-card"><form className="tracking-form" onSubmit={lookup}>
-        <label>Order reference<input required maxLength={64} value={reference} placeholder="PT-1001" autoCapitalize="characters" spellCheck={false}
-          onChange={e => {clearLookup(); setReference(e.target.value);}}/></label>
-        <label>Email address<input required type="email" maxLength={254} autoComplete="email" value={email} placeholder="you@example.com"
-          onChange={e => {clearLookup(); setEmail(e.target.value);}}/></label>
-        <button className="primary" disabled={pending}>{pending ? "Looking up…" : "Track order"}<ArrowRight size={16}/></button>
-      </form>{error && <p className="lookup-error" role="alert">{error}</p>}</div>
-      <section aria-live="polite">{result && <article className="tracking-card result-card">
-        <div className="result-top"><span className="overline">{result.reference}</span><span>{result.service}</span></div>
-        <h2>{result.status === "Delivered" && <CheckCheck size={22}/>} {result.progress}</h2>
-        <p>{result.nextStep}</p>
-        {result.status === "Late" && <p className="notice">The service estimate has passed. A revised completion date is unavailable.</p>}
-        <div className="estimate"><span>Estimated service date</span><strong>{displayDay(result.estimatedDue,true)}</strong></div>
-      </article>}</section>
-    </main></div>;
+  return (
+    <div className="tracking-page">
+      <header className="tracking-bar">
+        <Brand />
+        <Link href="/" prefetch={false}>
+          Staff workspace <ArrowUpRight size={15} />
+        </Link>
+      </header>
+      <main className="tracking-main">
+        <div className="tracking-heading">
+          <span className="tracking-symbol">
+            <FileSearch size={25} />
+          </span>
+          <h1>Track your order</h1>
+          <p>Enter the reference and email address used for your document order.</p>
+        </div>
+        <div className="tracking-card">
+          <form className="tracking-form" onSubmit={lookup}>
+            <label>
+              Order reference
+              <input
+                required
+                maxLength={64}
+                value={reference}
+                placeholder="PT-1001"
+                autoCapitalize="characters"
+                spellCheck={false}
+                onChange={(e) => {
+                  clearLookup();
+                  setReference(e.target.value);
+                }}
+              />
+            </label>
+            <label>
+              Email address
+              <input
+                required
+                type="email"
+                maxLength={254}
+                autoComplete="email"
+                value={email}
+                placeholder="you@example.com"
+                onChange={(e) => {
+                  clearLookup();
+                  setEmail(e.target.value);
+                }}
+              />
+            </label>
+            <button className="primary" disabled={pending}>
+              {pending ? "Looking up…" : "Track order"}
+              <ArrowRight size={16} />
+            </button>
+          </form>
+          {error && (
+            <p className="lookup-error" role="alert">
+              {error}
+            </p>
+          )}
+        </div>
+        <section aria-live="polite">
+          {result && (
+            <article className="tracking-card result-card">
+              <div className="result-top">
+                <span className="overline">{result.reference}</span>
+                <span>{result.service}</span>
+              </div>
+              <h2>
+                {result.status === "Delivered" && <CheckCheck size={22} />} {result.progress}
+              </h2>
+              <p>{result.nextStep}</p>
+              {result.status === "Late" && (
+                <p className="notice">
+                  The service estimate has passed. A revised completion date is unavailable.
+                </p>
+              )}
+              <div className="estimate">
+                <span>Estimated service date</span>
+                <strong>{displayDay(result.estimatedDue, true)}</strong>
+              </div>
+            </article>
+          )}
+        </section>
+      </main>
+    </div>
+  );
 }

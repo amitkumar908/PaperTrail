@@ -13,7 +13,7 @@ export function calendarDay(value: string): string {
 
 export function workingDaysAfter(start: string, count: number): string {
   const day = new Date(calendarDay(start) + "T00:00:00Z");
-  for (let added = 0; added < count;) {
+  for (let added = 0; added < count; ) {
     day.setUTCDate(day.getUTCDate() + 1);
     if (day.getUTCDay() !== 0 && day.getUTCDay() !== 6) added++;
   }
@@ -29,6 +29,9 @@ export function urgency(stage: Order["stage"], due: string, today: string): Urge
 }
 export function displayDay(day: string, long = false): string {
   return new Intl.DateTimeFormat("en-GB", {
-    timeZone: "UTC", day: "numeric", month: long ? "long" : "short", ...(long && { year: "numeric" }),
+    timeZone: "UTC",
+    day: "numeric",
+    month: long ? "long" : "short",
+    ...(long && { year: "numeric" }),
   }).format(new Date(day + "T00:00:00Z"));
 }

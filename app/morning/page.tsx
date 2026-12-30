@@ -1,2 +1,4 @@
 import { Workspace } from "@/components/Workspace";
-export default function MorningPage() { return <Workspace morning/>; }
+export default function MorningPage() {
+  return <Workspace morning />;
+}

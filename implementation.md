@@ -75,3 +75,5 @@ Operations milestone — 32 tests passed, including combined filters, empty resu
 Tracking milestone — 35 tests, type checking and lint passed. UI tests cover held, late and delivered messages, clearing on edit and miss, and discarding an interrupted lookup response.
 
 Queue milestone — 39 tests, type checking and lint passed. The initial ten match the acceptance order. A delivery promotes PT-1006, duplicate rows retain both references and the 40-order fixture returns exactly ten.
+
+Review checkpoint — The first clean npm install reported eight dependency advisories. The revised lockfile uses Next 16.5.3, Vitest 5.1.2, jsdom 29.1.1 and Vite 7.3.8. Installation reported zero advisories. The updated suite (39 tests), lint and production build passed. An initial browser check exposed an ambiguous filter label. The controls now use explicit label associations. The order table has a separate presentation component.

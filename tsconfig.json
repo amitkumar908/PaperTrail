@@ -25,7 +25,8 @@
       "@/*": [
         "./*"
       ]
-    }
+    },
+    "allowJs": false
   },
   "include": [
     "next-env.d.ts",

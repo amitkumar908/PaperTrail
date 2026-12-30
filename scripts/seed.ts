@@ -4,5 +4,8 @@ import orders from "../orders.json";
 
 importOrders(db, orders)
   .then(() => console.log("Order snapshot imported. Existing references preserved."))
-  .catch(() => { console.error("Order import failed."); process.exitCode = 1; })
+  .catch(() => {
+    console.error("Order import failed.");
+    process.exitCode = 1;
+  })
   .finally(() => db.$disconnect());

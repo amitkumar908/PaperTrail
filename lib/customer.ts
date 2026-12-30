@@ -7,7 +7,10 @@ const progress: Record<Stage, [string, string]> = {
   SUBMITTED: ["Submitted for processing", "The next step is for the document to be issued."],
   ISSUED: ["Document issued", "Delivery is the next step."],
   DELIVERED: ["Document delivered", "Processing is complete."],
-  ON_HOLD: ["Processing is on hold", "The team needs to review your case before processing can continue."],
+  ON_HOLD: [
+    "Processing is on hold",
+    "The team needs to review your case before processing can continue.",
+  ],
 };
 
 // Construct this object field by field. Internal additions must never broaden a public response.
@@ -15,7 +18,13 @@ export function customerView(order: Order, today: string) {
   const estimatedDue = dueDate(order);
   const status = urgency(order.stage, estimatedDue, today);
   const [description, next] = progress[order.stage];
-  return { reference: order.reference, service: serviceLabel[order.service], progress: description,
-    nextStep: next, estimatedDue, status };
+  return {
+    reference: order.reference,
+    service: serviceLabel[order.service],
+    progress: description,
+    nextStep: next,
+    estimatedDue,
+    status,
+  };
 }
 export type TrackingResult = ReturnType<typeof customerView>;

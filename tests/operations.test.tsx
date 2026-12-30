@@ -6,46 +6,61 @@ import { order } from "./fixture";
 import { summarize, totals } from "../lib/orders";
 
 const rows = summarize([order()], "2027-01-11");
-const list = {orders:rows, counts:totals(rows), businessDate:"2027-01-11"};
+const list = { orders: rows, counts: totals(rows), businessDate: "2027-01-11" };
 beforeAll(() => {
-  HTMLDialogElement.prototype.showModal = function() {this.open = true;};
-  HTMLDialogElement.prototype.close = function() {this.open = false;};
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false;
+  };
 });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 it("loads the register, combines filters, shows empty results and resets", async () => {
-  const fetcher = vi.fn(async (url:string) => Response.json(url.includes("urgency") ? {...list, orders:[]} : list));
-  vi.stubGlobal("fetch",fetcher);
-  render(<Workspace/>);
+  const fetcher = vi.fn(async (url: string) =>
+    Response.json(url.includes("urgency") ? { ...list, orders: [] } : list),
+  );
+  vi.stubGlobal("fetch", fetcher);
+  render(<Workspace />);
   expect(screen.getByText("Loading orders…")).toBeTruthy();
-  await screen.findByRole("button",{name:"TEST-01"});
-  fireEvent.change(screen.getByLabelText("Stage"),{target:{value:"ON_HOLD"}});
-  fireEvent.change(screen.getByLabelText("Urgency"),{target:{value:"Late"}});
+  await screen.findByRole("button", { name: "TEST-01" });
+  fireEvent.change(screen.getByLabelText("Stage"), { target: { value: "ON_HOLD" } });
+  fireEvent.change(screen.getByLabelText("Urgency"), { target: { value: "Late" } });
   await screen.findByText("No orders match these filters.");
   expect(fetcher.mock.calls.some(([url]) => url.endsWith("stage=ON_HOLD&urgency=Late"))).toBe(true);
-  fireEvent.click(screen.getByRole("button",{name:"Reset"}));
-  await screen.findByRole("button",{name:"TEST-01"});
+  fireEvent.click(screen.getByRole("button", { name: "Reset" }));
+  await screen.findByRole("button", { name: "TEST-01" });
 });
 it("offers retry for a failed list request", async () => {
-  vi.stubGlobal("fetch", vi.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce(Response.json(list)));
-  render(<Workspace/>);
-  fireEvent.click(await screen.findByRole("button",{name:"Retry"}));
-  await screen.findByRole("button",{name:"TEST-01"});
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce(Response.json(list)),
+  );
+  render(<Workspace />);
+  fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
+  await screen.findByRole("button", { name: "TEST-01" });
 });
 it("requires attribution, reports a stale action and reloads the actual details", async () => {
-  const fetcher = vi.fn(async (url:string) => {
-    if (url.endsWith("actions")) return Response.json({error:"Changed elsewhere"},{status:409});
-    return Response.json(url.endsWith("TEST-01") ? {order:rows[0], history:[]} : list);
+  const fetcher = vi.fn(async (url: string) => {
+    if (url.endsWith("actions"))
+      return Response.json({ error: "Changed elsewhere" }, { status: 409 });
+    return Response.json(url.endsWith("TEST-01") ? { order: rows[0], history: [] } : list);
   });
-  vi.stubGlobal("fetch",fetcher);
-  render(<Workspace/>);
-  fireEvent.click(await screen.findByRole("button",{name:"TEST-01"}));
-  const advance = await screen.findByRole("button",{name:"Mark as documents checked"});
+  vi.stubGlobal("fetch", fetcher);
+  render(<Workspace />);
+  fireEvent.click(await screen.findByRole("button", { name: "TEST-01" }));
+  const advance = await screen.findByRole("button", { name: "Mark as documents checked" });
   expect((advance as HTMLButtonElement).disabled).toBe(true);
-  fireEvent.change(screen.getByLabelText("Staff name"),{target:{value:"Reviewer"}});
+  fireEvent.change(screen.getByLabelText("Staff name"), { target: { value: "Reviewer" } });
   fireEvent.click(advance);
   await screen.findByText("Changed elsewhere");
-  fireEvent.click(screen.getByRole("button",{name:"Refresh details"}));
-  await waitFor(() => expect(fetcher.mock.calls.filter(([url]) => url.endsWith("TEST-01"))).toHaveLength(2));
-  await screen.findByRole("button",{name:"Mark as documents checked"});
+  fireEvent.click(screen.getByRole("button", { name: "Refresh details" }));
+  await waitFor(() =>
+    expect(fetcher.mock.calls.filter(([url]) => url.endsWith("TEST-01"))).toHaveLength(2),
+  );
+  await screen.findByRole("button", { name: "Mark as documents checked" });
 });
