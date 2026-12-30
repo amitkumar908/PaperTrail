@@ -55,7 +55,7 @@ Staff open Today's 10 or All orders, select a reference, review warnings and his
 - [x] **1 · Plan** — inspect root, tooling, brief and identity. Commit the plan before scaffolding.
 - [x] **2 · Domain** — table-test service calendars, all seed estimates, risk boundaries, Friday/weekend/year changes, changed clock, every allowed transition and invalid moves.
 - [x] **3 · Persistence and API** — migrate disposable SQLite and test real handlers with malformed bodies, hold/resume, version collisions, event rollback, reseeding after edits, duplicate preservation, safe tracking keys and combined filters.
-- [ ] **4 · Operations** — build staff list, totals, filters and detail actions. Exercise empty/error/loading states, refresh and history. Run focused tests.
+- [x] **4 · Operations** — build staff list, totals, filters and detail actions. Exercise empty/error/loading states, refresh and history. Run focused tests.
 - [ ] **5 · Tracking** — build separate customer form, plain-language status and safe next steps. Verify result clearing and privacy.
 - [ ] **6 · Morning queue** — rank, explain and act from live global list. Test seed order, ties, 40 orders, short lists, delivery and replacement by eleventh case.
 - [ ] **7 · Verification and handoff** — test clean copy (npm ci, npm test, npm run dev), restart after edit, lint, typecheck, production build, HTTP and browser smoke including mobile if available. Review files, record actual outcomes and gaps, commit README and DEMO.
@@ -69,3 +69,5 @@ Estimated 5 h 40 min: plan 25 min, domain 45, database/API 75, operations 60, tr
 Domain milestone — 20 Vitest cases passed and strict type checking passed on Node 22.14. The raw JSON was extracted directly from the supplied fence.
 
 Persistence milestone — 29 tests passed, including simultaneous requests and rollback on a forced audit failure. Type checking passed. First-run migrate deploy failed on a missing SQLite file on Windows. Creating it in append mode before migration fixed setup without truncating an existing file.
+
+Operations milestone — 32 tests passed, including combined filters, empty results, retry, required staff attribution and refresh after a stale submission. Type checking and lint passed after using Next navigation links.
