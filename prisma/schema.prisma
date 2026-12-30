@@ -34,6 +34,7 @@ model Order {
   heldFrom     Stage?
   holdReason   String?
   version      Int          @default(0)
+  workspace    String       @default("demo")
   imported     Boolean      @default(true)
   createKey    String?      @unique
   createDigest String?
@@ -41,6 +42,7 @@ model Order {
   events       OrderEvent[]
 
   @@index([archivedAt])
+  @@index([workspace, archivedAt])
 }
 
 model OrderEvent {

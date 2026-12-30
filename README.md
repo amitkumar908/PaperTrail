@@ -33,6 +33,8 @@ npm test
 npm run dev
 ```
 
+Use **All orders** for your own orders. On a fresh install this starts at zero. Click **Demo** in the left sidebar to explore the twelve supplied cases. Details, filters, Today’s 10, archive, workflow actions and customer tracking follow the selected workspace. Select **All orders** to return. [Assignment workspace](http://127.0.0.1:3000/demo)
+
 Install generates Prisma Client. Startup creates the SQLite file if needed, applies migrations and imports missing references. Restarting preserves edits. Open the [order register](http://127.0.0.1:3000), [Today’s 10](http://127.0.0.1:3000/morning), [archived orders](http://127.0.0.1:3000/archived) or [customer tracking](http://127.0.0.1:3000/track).
 
 ## Architecture
@@ -75,11 +77,11 @@ Customer lookup matches both normalized inputs and constructs a six-field respon
 
 Successful writes return 200. Invalid fields or an empty correction return 400. Stale versions, ineligible actions or reusing a submission ID for different data return 409. The hosted adapter requires its existing editor credential on every staff write. Only synthetic data belongs in the shared demo.
 
-Two additive migrations preserve legacy orders and events. The order now records import provenance, optional archive time and a unique intake submission key with its payload digest. Audit events hold the staff actor, actual UTC timestamp and optional detail. Corrections record which contact fields changed and both requested dates when applicable. This avoids retaining previous names and emails in history. Archive reasons stay on the archive event after restore. Service, receipt date and reference are fixed after creation.
+Additive migrations preserve legacy orders and events. The workspace migration puts existing imported orders in Demo and existing staff-created orders in the regular register. UI requests send the workspace in the X-PaperTrail-Workspace header. API calls that omit the header open Demo. The order now records import provenance, optional archive time and a unique intake submission key with its payload digest. Audit events hold the staff actor, actual UTC timestamp and optional detail. Corrections record which contact fields changed and both requested dates when applicable. This avoids retaining previous names and emails in history. Archive reasons stay on the archive event after restore. Service, receipt date and reference are fixed after creation.
 
 ## Testing
 
-**80 automated tests** cover the original workflow and queue, calendar preview, validation, concurrency, idempotent retries, transactional rollback, corrections, archive, restoration and customer privacy. Local handler tests use temporary SQLite files. Hosted adapter tests execute the actual Worker SQL against in-memory SQLite. A separate production Chrome run checks cross-tab updates, gestures, restart persistence, mobile navigation, long text and six viewport widths. [Test suite](tests) · [Management browser walkthrough](scripts/verify-management.mjs) · [Workflow gesture regression](scripts/verify-double-click.mjs)
+**82 automated tests** cover the original workflow and queue, calendar preview, validation, concurrency, idempotent retries, transactional rollback, corrections, archive, restoration and customer privacy. Local handler tests use temporary SQLite files. Hosted adapter tests execute the actual Worker SQL against in-memory SQLite. A separate production Chrome run checks cross-tab updates, gestures, restart persistence, mobile navigation, long text and six viewport widths. [Test suite](tests) · [Management browser walkthrough](scripts/verify-management.mjs) · [Workflow gesture regression](scripts/verify-double-click.mjs)
 
 To trace the Prisma workflow in a practice clone, open PT-1002, enter a staff name and hold it for `Confirm the scan`. Close and reopen the detail, enter the name again and resume. The current order returns to Documents checked at version 2. Both events retain the reason. [Schema](prisma/schema.prisma) · [Initial migration](prisma/migrations/20270101000000_initial/migration.sql)
 

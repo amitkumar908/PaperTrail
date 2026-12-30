@@ -1,3 +1,4 @@
+import { workspaceForPath, workspaceHeader } from "@/lib/workspace";
 import { useEffect, useState } from "react";
 
 export class ApiError extends Error {
@@ -9,7 +10,9 @@ export class ApiError extends Error {
   }
 }
 export async function requestJson<T>(url: string, options?: RequestInit): Promise<T> {
-  const response = await fetch(url, { ...options, cache: "no-store" });
+  const headers = new Headers(options?.headers);
+  headers.set(workspaceHeader, workspaceForPath(window.location.pathname));
+  const response = await fetch(url, { ...options, headers, cache: "no-store" });
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
     throw new ApiError(response.status, body.error ?? "Request failed. Try again.");

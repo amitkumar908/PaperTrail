@@ -221,3 +221,11 @@ The production double-click regression at 145 ms produced one accepted POST and 
 | Documentation | Relative README and demo links resolved. README Part 2 contains 141 whitespace-delimited words including its heading. Personal learning and time entries received no new claims. |
 
 To repeat browser acceptance, use the disposable-clone procedure above and run `node scripts/verify-management.mjs` after setup and production build. Set `PAPERTRAIL_SCREENSHOTS` to a local directory to save review images. The script starts with the original fixture and creates its own cases. The repository and public demo await interface review before publication.
+
+## Sidebar demo workspace
+
+- [x] Add Demo to desktop and mobile staff navigation. Keep the active workspace in the URL for register, queue, archive and tracking.
+- [x] Assign imports to Demo and existing staff-created records to the regular register. Scope reads, writes, duplicate checks and intake retries to the selected workspace.
+- [x] Verify isolated counts and actions on SQLite and the hosted adapter, then open the updated local interface.
+
+All 82 tests, strict TypeScript, lint and both production builds passed. Chrome verified a zero-order practice register, twelve Demo cases, PT-1009 details, Demo’s ranked queue, customer lookup, the return link, mobile navigation and direct reload.

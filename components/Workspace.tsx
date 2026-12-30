@@ -37,9 +37,11 @@ type ListData = {
 );
 
 export function Workspace({
+  demo = false,
   morning = false,
   archived = false,
 }: {
+  demo?: boolean;
   morning?: boolean;
   archived?: boolean;
 }) {
@@ -51,8 +53,10 @@ export function Workspace({
   const [options, setOptions] = useState(initialFilters);
   const [search, setSearch] = useState("");
   const [reference, setReference] = useState<string | null>(null);
-  const { revision, refresh, changed } = useOrderSync();
-  const preview = usePreview();
+  const workspace = demo ? "demo" : "practice";
+  const prefix = demo ? "/demo" : "";
+  const { revision, refresh, changed } = useOrderSync(workspace);
+  const preview = usePreview(workspace);
   const query = new URLSearchParams();
   if (stage) query.set("stage", stage);
   if (urgency) query.set("urgency", urgency);
@@ -112,14 +116,15 @@ export function Workspace({
   return (
     <div className="workspace">
       <Navigation
-        current={morning ? "/morning" : archived ? "/archived" : "/"}
+        demo={demo}
+        current={morning ? prefix + "/morning" : archived ? prefix + "/archived" : prefix || "/"}
         add={data && !preview.date ? openAdd : undefined}
       />
       <main className="main-area">
         <header className="topbar">
           <span>
             <span className="work-dot" />
-            Internal operations
+            {demo ? "Assignment demo" : "Internal operations"}
           </span>
           {calendarBase && (
             <BusinessDate base={calendarBase} date={preview.date} select={preview.select} />
@@ -145,14 +150,14 @@ export function Workspace({
               </button>
             )}
             <h1 id="workspace-title" tabIndex={-1}>
-              {morning ? "Today’s 10" : archived ? "Archived orders" : "Order register"}
+              {morning ? "Today’s 10" : archived ? "Archived orders" : demo ? "Demo orders" : "Order register"}
             </h1>
             <p>
               {morning
                 ? "The next ten open orders to work, in priority order."
                 : archived
                   ? "Review archived cases and restore them to the active register."
-                  : "Review document orders, deadlines and stage changes."}
+                  : demo ? "Explore the supplied assignment orders and their processing history." : "Review document orders, deadlines and stage changes."}
             </p>
           </div>
           {created && (

@@ -49,10 +49,10 @@ try {
     data: { action: "advance", expectedVersion: 0, actor: "Queue setup" },
   });
   assert.equal(setup.status(), 200);
-  await queue.goto("/morning");
+  await queue.goto("/demo/morning");
   const queueRow = queue.locator("li").filter({ hasText: reference });
   await queueRow.getByText(/Check the issuing office/).waitFor();
-  await page.goto("/");
+  await page.goto("/demo");
   await page.getByRole("button", { name: reference }).click();
   await page.getByLabel("Staff name").fill("Gesture regression");
   await page.evaluate(() => {
@@ -97,7 +97,7 @@ try {
   await page.getByRole("button", { name: reference }).click();
   await page.locator(".detail-tags").getByText("Issued", { exact: true }).waitFor();
   assert.equal(await page.locator(".history li").count(), 1);
-  await page.goto("/track");
+  await page.goto("/demo/track");
   await page.getByLabel("Order reference").fill(reference);
   await page.getByLabel("Email address").fill(db.prepare('SELECT email FROM "Order" WHERE reference = ?').get(reference).email);
   await page.getByRole("button", { name: "Track order" }).click();

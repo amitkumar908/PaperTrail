@@ -8,7 +8,7 @@ import { displayDay } from "@/lib/calendar";
 import { ApiError, postJson } from "./client";
 import { Brand } from "./Brand";
 
-export function Tracking() {
+export function Tracking({ demo = false }: { demo?: boolean }) {
   const referenceField = useRef<HTMLInputElement>(null);
   const [reference, setReference] = useState("");
   const [email, setEmail] = useState("");
@@ -51,8 +51,8 @@ export function Tracking() {
     <div className="tracking-page">
       <header className="tracking-bar">
         <Brand />
-        <Link href="/" prefetch={false}>
-          Staff workspace <ArrowUpRight size={15} />
+        <Link href={demo ? "/demo" : "/"} prefetch={false}>
+          {demo ? "Back to Demo" : "Staff workspace"} <ArrowUpRight size={15} />
         </Link>
       </header>
       <main className="tracking-main">

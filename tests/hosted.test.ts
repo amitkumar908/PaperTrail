@@ -104,3 +104,21 @@ it("requires editor access throughout intake, editing and reversible archival", 
   }
   expect((await (await call(url)).json()).history).toHaveLength(4);
 });
+
+it("isolates the hosted practice view and leaves Demo fully operational", async () => {
+  const practice = (path: string, body?: unknown) => worker.fetch(new Request("https://demo.example" + path, {
+    method: body ? "POST" : "GET", headers: {"X-PaperTrail-Workspace":"practice","Content-Type":"application/json", Authorization:"Bearer " + editorKey},
+    body: body ? JSON.stringify(body) : undefined,
+  }), {DB:db,PAPERTRAIL_EDITOR_KEY:editorKey});
+  expect((await (await practice("/api/orders")).json()).counts.total).toBe(0);
+  expect((await practice(detail)).status).toBe(404);
+  expect((await practice(detail + "/actions",advance)).status).toBe(404);
+  expect((await practice(detail + "/management",{action:"edit"})).status).toBe(404);
+  expect((await practice("/api/track",{reference:"PT-1003",email:"mei.tanaka@example.com"})).status).toBe(404);
+  const input = {requestId:crypto.randomUUID(),customerName:"Practice",email:"practice@example.com",receivedOn:"2027-01-11",service:"FINGERPRINT",actor:"Reviewer"};
+  const {reference} = await (await practice("/api/orders",input)).json();
+  expect((await (await practice("/api/orders?scope=queue")).json()).orders).toMatchObject([{reference}]);
+  expect((await call("/api/orders",input,editorKey)).status).toBe(409);
+  expect((await (await call("/api/orders")).json()).counts.total).toBe(12);
+  expect((await call(detail + "/actions",advance,editorKey)).status).toBe(200);
+});

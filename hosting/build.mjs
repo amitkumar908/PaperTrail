@@ -38,7 +38,7 @@ try {
       pages[flat] = body;
     }
   }
-  for (const file of ["/index.html", "/morning.html", "/track.html"])
+  for (const file of ["/index.html", "/morning.html", "/track.html", "/demo.html", "/demo/morning.html", "/demo/archived.html", "/demo/track.html"])
     if (!pages[file]) throw new Error("Missing exported page: " + file);
   await mkdir(join(out, "server"), { recursive: true });
   await build({ entryPoints: ["hosting/worker.ts"], outfile: join(out, "server/index.js"),

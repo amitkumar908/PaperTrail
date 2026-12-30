@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { useRef } from "react";
-import { Archive, ArrowUpRight, FolderOpen, Menu, Plus, Rows3, Sunrise, X } from "lucide-react";
+import { Archive, ArrowUpRight, FolderOpen, Menu, PanelsTopLeft, Plus, Rows3, Sunrise, X } from "lucide-react";
 import { Brand } from "./Brand";
 
-export function Navigation({ current, add }: { current: string; add?: () => void }) {
+export function Navigation({ current, demo, add }: { current: string; demo: boolean; add?: () => void }) {
+  const prefix = demo ? "/demo" : "";
   const drawer = useRef<HTMLDialogElement>(null);
   function links(mobile: boolean) {
     function close() {
@@ -25,9 +26,10 @@ export function Navigation({ current, add }: { current: string; add?: () => void
         <nav aria-label="Operations views">
           <span className="nav-label">Workspace</span>
           {item("/", "All orders", Rows3)}
-          {item("/morning", "Today’s 10", Sunrise)}
+          {item("/demo", "Demo", PanelsTopLeft)}
+          {item(prefix + "/morning", "Today’s 10", Sunrise)}
           <span className="nav-label">Management</span>
-          {item("/archived", "Archived orders", Archive)}
+          {item(prefix + "/archived", "Archived orders", Archive)}
           {add && (
             <button
               className="nav-create"
@@ -43,7 +45,7 @@ export function Navigation({ current, add }: { current: string; add?: () => void
         </nav>
         <div className="side-bottom">
           <span className="nav-label">Customer</span>
-          <Link href="/track" prefetch={false} className="nav-item portal" onClick={close}>
+          <Link href={prefix + "/track"} prefetch={false} className="nav-item portal" onClick={close}>
             <FolderOpen size={17} />
             Customer tracking
             <ArrowUpRight size={14} />

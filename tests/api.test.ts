@@ -374,3 +374,29 @@ it("rolls back customer corrections and archival if their history cannot be reco
     }
   } finally { await testDb.$executeRawUnsafe("DROP TRIGGER fail_management"); }
 });
+
+it("keeps practice and assignment orders separate through intake, lookup, workflow and archive", async () => {
+  const practice = (request: Request) => {
+    request.headers.set("X-PaperTrail-Workspace", "practice");
+    return request;
+  };
+  const register = async (suffix = "") => (await list(practice(new Request(base + suffix)))).json();
+  expect((await register()).counts.total).toBe(0);
+  expect((await register("?scope=queue")).orders).toEqual([]);
+  expect((await detail(practice(new Request(base)), context("PT-1003"))).status).toBe(404);
+  expect((await action(practice(json(advance)), context("PT-1003"))).status).toBe(404);
+  expect((await track(practice(json({reference:"PT-1003",email:"mei.tanaka@example.com"})))).status).toBe(404);
+
+  const intakeBody = { ...intake, email:"mei.tanaka@example.com", receivedOn:"2027-01-07" };
+  const { reference } = await (await create(practice(json(intakeBody)))).json();
+  expect((await register()).orders).toMatchObject([{reference,related:[]}]);
+  expect((await list(new Request(base)).then(r => r.json())).counts.total).toBe(12);
+  expect((await create(json(intakeBody))).status).toBe(409);
+  expect((await detail(new Request(base),context(reference))).status).toBe(404);
+  expect((await action(practice(json(advance)),context(reference))).status).toBe(200);
+  const archive = {actor:"Reviewer",action:"archive",expectedVersion:1,reason:"Complete"};
+  expect((await manage(json(archive),context(reference))).status).toBe(404);
+  expect((await manage(practice(json(archive)),context(reference))).status).toBe(200);
+  expect((await register("?scope=archived")).orders).toMatchObject([{reference}]);
+  expect((await register()).counts.total).toBe(0);
+});

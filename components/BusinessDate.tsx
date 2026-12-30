@@ -1,13 +1,15 @@
+import type { WorkspaceName } from "@/lib/workspace";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { useSyncExternalStore } from "react";
 import { previewDate, shiftDay } from "@/lib/calendar";
 
-const key = "papertrail-staff-preview";
+const changeEvent = "papertrail-staff-preview";
 function subscribe(notify: () => void) {
-  window.addEventListener(key, notify);
-  return () => window.removeEventListener(key, notify);
+  window.addEventListener(changeEvent, notify);
+  return () => window.removeEventListener(changeEvent, notify);
 }
-export function usePreview() {
+export function usePreview(workspace: WorkspaceName) {
+  const key = changeEvent + "-" + workspace;
   const date = useSyncExternalStore(
     subscribe,
     () => sessionStorage.getItem(key) || "",
@@ -16,7 +18,7 @@ export function usePreview() {
   function select(value: string) {
     if (value) sessionStorage.setItem(key, value);
     else sessionStorage.removeItem(key);
-    window.dispatchEvent(new Event(key));
+    window.dispatchEvent(new Event(changeEvent));
   }
   return { date, select };
 }

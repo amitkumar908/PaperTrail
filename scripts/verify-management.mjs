@@ -53,7 +53,7 @@ try {
   const open = (reference) => button(reference).click();
   const close = () => button("Close details").click();
   const list = async () => (await context.request.get(origin + "/api/orders")).json();
-  await page.goto(origin);
+  await page.goto(origin + "/demo");
   await button("PT-1001").waitFor();
   assert.deepEqual((await list()).counts, {
     total: 12,
@@ -93,7 +93,7 @@ try {
   }
   await page.setViewportSize({ width: 1440, height: 960 });
   const queue = await context.newPage();
-  await queue.goto(origin + "/morning");
+  await queue.goto(origin + "/demo/morning");
   await queue.getByRole("button", { name: "PT-1009" }).waitFor();
   await page.getByLabel("Business date", { exact: true }).fill("2027-01-14");
   await page.waitForFunction(
@@ -158,7 +158,7 @@ try {
   assert.equal((await list()).counts.total, 12);
   await stop();
   origin = await start();
-  await page.goto(origin + "/archived");
+  await page.goto(origin + "/demo/archived");
   await open(ref);
   await page.getByText("corrected@example.com").waitFor();
   assert.equal(await page.locator(".history li").count(), 3);
@@ -173,7 +173,7 @@ try {
     result.history.map((e) => e.action),
     ["create", "edit", "archive", "restore"],
   );
-  await page.goto(origin + "/track");
+  await page.goto(origin + "/demo/track");
   await page.getByLabel("Order reference").fill(ref);
   await page.getByLabel("Email address").fill("corrected@example.com");
   await button("Track order").click();
@@ -192,7 +192,7 @@ try {
   };
   await write("/management", { action:"edit", expectedVersion:result.order.version, customerName:"W".repeat(120), email:"corrected@example.com", neededBy:"2027-01-13" });
   await write("/actions", { action:"hold", expectedVersion:result.order.version+1, reason:"W".repeat(500) });
-  await page.goto(origin);
+  await page.goto(origin + "/demo");
   await open(ref);
   for (const width of [320,375,768,1024,1440,1920]) {
     await page.setViewportSize({width,height:900});

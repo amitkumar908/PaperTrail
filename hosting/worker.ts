@@ -1,3 +1,4 @@
+import { requestWorkspace, type WorkspaceName } from "../lib/workspace";
 import { managementChange } from "../lib/management";
 import {
   payloadDigest,
@@ -58,13 +59,13 @@ async function seedDemo(db: D1Database) {
   return { references: seed.length };
 }
 
-async function details(db: D1Database, reference: string) {
+async function details(db: D1Database, reference: string, workspace: WorkspaceName) {
   const [orders, peers, events] = await db.batch<Record<string, unknown>>([
-    db.prepare('SELECT * FROM "Order" WHERE reference=?').bind(reference),
+    db.prepare('SELECT * FROM "Order" WHERE reference=? AND workspace=?').bind(reference, workspace),
     db
       .prepare(
         `SELECT p.reference FROM "Order" p JOIN "Order" o
-      ON p.email=o.email AND p.service=o.service AND p.receivedOn=o.receivedOn
+      ON p.workspace=o.workspace AND p.email=o.email AND p.service=o.service AND p.receivedOn=o.receivedOn
       WHERE p.archivedAt IS NULL AND o.reference=? AND p.reference<>o.reference ORDER BY p.reference`,
       )
       .bind(reference),
@@ -90,11 +91,11 @@ async function details(db: D1Database, reference: string) {
   };
 }
 
-async function mutate(request: Request, db: D1Database, reference: string) {
+async function mutate(request: Request, db: D1Database, reference: string, workspace: WorkspaceName) {
   const input = parseAction(await jsonBody(request));
   const row = await db
-    .prepare('SELECT * FROM "Order" WHERE reference=?')
-    .bind(reference)
+    .prepare('SELECT * FROM "Order" WHERE reference=? AND workspace=?')
+    .bind(reference, workspace)
     .first<Order>();
   if (!row) throw new RequestError(404, "Order not found.");
   const conflict = () =>
@@ -132,13 +133,14 @@ async function mutate(request: Request, db: D1Database, reference: string) {
 }
 
 async function api(request: Request, env: Bindings, path: string) {
+  const workspace = requestWorkspace(request);
   if (request.method === "GET" && path === "/api/orders")
     return {
       ...(await orderList(
         request,
         today,
         async () =>
-          (await env.DB.prepare('SELECT * FROM "Order" ORDER BY reference').all<Order>()).results,
+          (await env.DB.prepare('SELECT * FROM "Order" WHERE workspace=? ORDER BY reference').bind(workspace).all<Order>()).results,
       )),
       requiresEditorKey: true,
     };
@@ -146,19 +148,19 @@ async function api(request: Request, env: Bindings, path: string) {
     requireEditor(request, env);
     const input = parseCreate(await jsonBody(request), today);
     const digest = await payloadDigest(input);
-    const [, , receipt] = await env.DB.batch<{ reference: string; createDigest: string }>([
-      env.DB.prepare(insertOrder).bind(...insertValues(input, digest)),
+    const [, , receipt] = await env.DB.batch<{ reference: string; createDigest: string; workspace: WorkspaceName }>([
+      env.DB.prepare(insertOrder).bind(...insertValues(input, digest, workspace)),
       env.DB.prepare(creationEvent).bind(input.actor, input.requestId),
       env.DB.prepare(creationReceipt).bind(input.requestId),
     ]);
-    return confirmCreation(receipt.results[0], digest);
+    return confirmCreation(receipt.results[0], digest, workspace);
   }
   if (request.method === "POST" && path === "/api/track") {
     const input = parseLookup(await jsonBody(request));
     const order = await env.DB.prepare(
-      'SELECT * FROM "Order" WHERE archivedAt IS NULL AND reference=? AND email=?',
+      'SELECT * FROM "Order" WHERE archivedAt IS NULL AND reference=? AND email=? AND workspace=?',
     )
-      .bind(input.reference, input.email)
+      .bind(input.reference, input.email, workspace)
       .first<Order>();
     if (!order) throw new RequestError(404, "No order matches those details.");
     return customerView(order, today);
@@ -170,12 +172,12 @@ async function api(request: Request, env: Bindings, path: string) {
   const match = /^\/api\/orders\/([^/]+)(\/actions|\/management)?$/.exec(path);
   if (match) {
     const reference = normalizeReference(decodeURIComponent(match[1]));
-    if (!match[2] && request.method === "GET") return details(env.DB, reference);
+    if (!match[2] && request.method === "GET") return details(env.DB, reference, workspace);
     if (match[2] && request.method === "POST") {
       requireEditor(request, env);
       if (match[2] === "/management") {
-        const row = await env.DB.prepare('SELECT * FROM "Order" WHERE reference=?')
-          .bind(reference)
+        const row = await env.DB.prepare('SELECT * FROM "Order" WHERE reference=? AND workspace=?')
+          .bind(reference, workspace)
           .first<Order>();
         if (!row) throw new RequestError(404, "Order not found.");
         const { data, detail, actor, action } = managementChange(row, await jsonBody(request));
@@ -201,7 +203,7 @@ async function api(request: Request, env: Bindings, path: string) {
           throw new RequestError(409, "Another employee updated this order.");
         return { reference, version: row.version + 1 };
       }
-      return mutate(request, env.DB, reference);
+      return mutate(request, env.DB, reference, workspace);
     }
   }
   throw new RequestError(404, "Route not found.");
