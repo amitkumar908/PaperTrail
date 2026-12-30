@@ -1,10 +1,22 @@
-# PaperTrail
+# PaperTrail — Order Tracking System
 
-PaperTrail helps a document-processing team choose its morning workload, move orders through review and explain each change. Customers can look up one order using its reference and email.
+At 9 am, a document-processing lead has forty open orders and time to work on ten. PaperTrail gives the lead an ordered worklist, gives staff a record of each stage change, and lets a customer check one order using its reference and email. The included snapshot has twelve orders.
 
-## Run locally
+## Features
 
-Tested with Node **22.14.0** and npm **11.2.0** on Windows. From the cloned repository, run:
+- **Operations dashboard.** Search by customer or reference, combine stage and urgency filters, and open a case directly from the register or morning queue.
+- **Deadlines and priorities.** See the working-day service estimate, current urgency and the reason a case earned a place in Today’s 10.
+- **Order lifecycle.** Advance one stage, place a case on hold with a reason, or resume its previous stage. History records who made each change.
+- **Customer tracking.** Look up one order to see its progress, next step and estimated service date.
+- **Consistent edits.** Versioned writes, a single-action detail form and cross-tab refresh protect staff from accidental or stale submissions.
+
+## Technology stack
+
+Next.js App Router serves the React interface and HTTP handlers in one Node.js application. Strict TypeScript shares stage and service definitions across both sides. Prisma provides typed queries and migrations. SQLite keeps the local demo persistent and easy to run. Vitest and React Testing Library cover the domain rules, handlers and UI.
+
+## Getting started
+
+Tested on Windows with Node.js **22.14.0** and npm **11.2.0**. From the cloned repository run these three commands:
 
 ```sh
 npm ci
@@ -12,55 +24,52 @@ npm test
 npm run dev
 ```
 
-Open [the order register](http://127.0.0.1:3000), [Today's 10](http://127.0.0.1:3000/morning) or [customer tracking](http://127.0.0.1:3000/track). Installation generates the Prisma client. Development startup creates the local SQLite file if missing, applies checked-in migrations and imports missing references. Restarting preserves edits. Dependencies need internet access on first install. Running the app requires no accounts, keys or external services.
+Install generates Prisma Client. Startup creates the SQLite file if needed, applies migrations and imports missing references. Restarting preserves edits. Open the [order register](http://127.0.0.1:3000), [Today’s 10](http://127.0.0.1:3000/morning) or [customer tracking](http://127.0.0.1:3000/track).
 
-| Try it on the original snapshot | Expected result |
-| --- | --- |
-| Open All orders | 12 total, 11 open, 4 late, 4 at risk, 3 on track, 1 delivered |
-| Filter On hold and Late | PT-1009 only. Open it to see the missing hold reason and the stage it can resume to. |
-| Open PT-1007 | Possible duplicate PT-1008. Each reference keeps its own version and history. |
-| Track PT-1003 using `mei.tanaka@example.com` | Fingerprint order received, estimated service date 12 January 2027 |
-| Change the email to `wrong@example.com` | The previous result clears. Submitting shows a generic lookup miss. |
+## Architecture
 
-## Business rules and design
+The staff pages fetch same-origin route handlers under `/api/orders`. Handlers read SQLite and derive deadlines, counts, duplicate warnings and priorities from the stored rows. At this workload, computing them on read keeps the rules in one place and avoids stale flags. Customer tracking has a separate handler at `/api/track`. See the [implementation plan and verification record](implementation.md).
 
-**Finding an order.** Click a register card to replace both dropdown selections. Open orders selects all open stages; a service urgency card selects that urgency across all stages. Each shortcut keeps your search text. Search matches any part of a customer name or reference, ignoring case and outer spaces. The table shows the matching count, while the cards always describe the full register. Clear search keeps the two dropdowns. Reset clears all three.
+## Business rules and assumptions
 
-**Working across tabs.** After a successful staff change, same-origin tabs in the same browser storage partition receive a BroadcastChannel notification and refetch the list and open detail. Returning to a visible tab also refreshes it, including in browsers without BroadcastChannel. Separate devices and browser sessions refresh on return or reload. A draft keeps its staff name and reason. If its order changed, review the new state before applying an action. Customer tracking reads the latest status when the customer submits a lookup.
+- The server’s business date defaults to **Monday, 11 January 2027**. To try another date, set `BUSINESS_DATE` to a valid `YYYY-MM-DD` consistent with the snapshot before startup. Stage changes use that business day. History records the actual UTC instant of the write.
+- Count weekdays strictly after receipt. A Saturday receipt starts counting on Monday. Weekday public holidays count. Police certificates take 10 working days, apostilles 7 and fingerprints 3.
+- Open orders due before today are **Late**. Today through the second following working day inclusive is **At risk**. Later orders are **On track**. Delivered is terminal and excluded from open urgency counts.
+- Holds retain their service deadline because the snapshot lacks complete pause history. Customer-requested dates affect priority only. New holds require a reason. PT-1009 has no recorded reason in the import and can resume to its recorded Documents checked stage.
+- PT-1007 and PT-1008 share an email, service and receipt date. Staff see a possible-duplicate warning and each reference keeps its own history. Import and lookup trim and lowercase email, so PT-1003 matches `mei.tanaka@example.com`.
 
-**Reading a deadline.** Internal details show the service target, absolute date and weekdays overdue or remaining. “Due tomorrow” means the next calendar date. Weekends add zero working days. For date-override exercises, choose a business date consistent with the records’ receipt and stage dates.
+## Part 2 — Today’s 10 product decision
 
-**Two clocks.** The server’s business date defaults to Monday, 11 January 2027. It determines risk and the calendar date of a stage change. An event records the actual UTC instant of the write. To change the business date, set `BUSINESS_DATE` to a valid YYYY-MM-DD before starting the server. In PowerShell use `$env:BUSINESS_DATE = '2027-01-14'`. An invalid override fails the request. The browser only formats server-supplied days.
+Rank open orders by the earliest of three dates: service due, customer request and, for held orders, a follow-up two working days after entering hold. Select up to ten across the whole register. Each row explains what needs attention and keeps its service urgency visible.
 
-**Service dates.** Count working days strictly after receipt. Police certificates take ten, apostilles seven and fingerprints three. Weekends are skipped and weekday public holidays count. A Saturday receipt starts counting on Monday. Holds keep their original deadline because the snapshot lacks historical pause durations. The requested date affects priority only. Open cases due before today are late. Today through the second following working day is at risk. Delivered orders leave both urgency buckets.
+If dates tie within a case, show the hold follow-up first, then the customer request, then the service deadline. Across cases, prefer the oldest stage date, then ascending reference. PT-1011 earns the tenth slot because its 14 January request comes before PT-1006’s 15 January service deadline. PT-1009 comes first because its hold follow-up was due on 31 December.
 
-**Order integrity.** The server computes one legal move from the stored stage. A staff member can advance one step, place an active case on hold with a reason, or resume its recorded stage. Delivery ends the workflow. A version check and a single SQLite transaction prevent a double-click or another open tab from creating a second event. A stale view offers a refresh. History starts at import. Seed upserts use an empty update. They preserve edited orders, historical reasons and empty legacy fields. The original email spelling and trailing space remain in `orders.json`. Import and lookup normalize them.
+A blocked order can keep taking a slot while staff wait for a reply. I’d ask the lead: after someone follows up, when should that case return to the worklist?
 
-**Architecture and privacy.** A single Next.js process serves the React pages and route handlers. Prisma reads a local SQLite file. At forty orders, deriving counts, duplicate matches and rankings on read keeps the rules inspectable and avoids stale flags. The register groups duplicate candidates by email, service and receipt date. Opening a detail reads the chosen order, matching peer references and indexed events in one transaction. Multiple application instances or sustained write contention would call for shared storage such as PostgreSQL. All operations routes under `/api/orders` assume a trusted local machine. The dev and production start scripts bind to loopback. Typed staff names provide attribution, and anyone with local access can use staff actions. Public deployment would require protecting every internal route with authentication and authorization, deriving actor identity from the session, and rate-limiting customer lookup.
+## Data integrity and reliability
 
-Customer tracking posts both values in a JSON body and projects six fields on the server. Requests use a generic miss for either mismatch and return `Cache-Control: no-store`. The customer page fetches only the tracking endpoint. No code logs submitted credentials. Internal and public contracts are in [the implementation plan](implementation.md).
+The server validates the action, actor, reason and reviewed version, and derives the destination from the stored stage. One transaction conditionally updates the matching version and appends its history event. A stale writer gets a conflict. A failed event insert rolls back the stage and version. A successful save replaces the form with a receipt; close and reopen the order for the next action. Other open staff tabs can refetch while retaining unsent draft text. [Transaction implementation](lib/workflow.ts)
 
-## Part 2 — Today's 10
+Customer lookup matches both normalized inputs and constructs a six-field response: reference, service, progress, next step, estimated due date and status. A wrong email and an unknown reference get the same message. Responses use `Cache-Control: no-store`. [Customer projection](lib/customer.ts)
 
-The four cards show selected cases out of all open orders and the service urgency counts within that selection. “How priorities work” explains the ordering in the workspace.
+## Testing
 
-Take up to ten open orders by their earliest service due date, requested date or hold follow-up. Follow-up is two working days after entry to hold. On equal dates within a case, explain the hold first, then the customer request, then the service deadline. Across cases, break ties by oldest stage date and then reference. Each row gives staff a next action and retains its independent urgency badge.
+**52 automated tests** cover weekday boundaries, workflow transitions, priority ties, API behavior and component interactions. Handler integration tests use a migrated temporary SQLite database to exercise concurrent writes, rollback and the public response contract. A separate production Chrome regression checks the timing of a real double-click, then inspects the persisted stage, version and events. [Test suite](tests) · [Browser regression](scripts/verify-double-click.mjs)
 
-PT-1011 takes slot ten because its 14 January request comes before PT-1006’s 15 January service deadline. The live, global ranking keeps customer needs and blocked work visible alongside service deadlines. A long-running hold can repeatedly consume a slot while the team waits for a reply. **Question for the lead.** When is a blocked case actionable again, and should recording a follow-up defer its return?
+To trace the Prisma workflow in a practice clone, open PT-1002, enter a staff name and hold it for `Confirm the scan`. Close and reopen the detail, enter the name again and resume. The current order returns to Documents checked at version 2. Both events retain the reason. [Schema](prisma/schema.prisma) · [Initial migration](prisma/migrations/20270101000000_initial/migration.sql)
 
-## Learn the Prisma path
+## Learning something new
 
-1. Read [the schema](prisma/schema.prisma). The order reference is its primary key. Each event belongs to that reference and has an increasing ID. Calendar days are strings because they describe whole days. Event timestamps represent instants.
-2. Read [the migration](prisma/migrations/20270101000000_initial/migration.sql). It creates both tables, the foreign key and an index on reference plus event ID. `prisma migrate deploy` records which migrations have run.
-3. In [customer lookup](app/api/track/route.ts), `findFirst({where: credentials})` requires the reference and normalized email on the same row. The route passes the record to a customer-specific projection.
-4. In [the mutation](lib/workflow.ts), Prisma supplies a transaction client. It reads the version, checks the transition, updates the matching version and inserts its event. Throwing at any step rolls back the whole transaction. The rollback test deliberately rejects an event insert in its temporary database.
+One way to learn the Prisma path in this project is to compare the two PT-1002 records after resuming it. The order’s current hold fields are clear, while the resume event still contains the original reason. In `applyAction`, the transaction reads the old row before updating it and uses that row to fill the event.
 
-**Hands-on exercise.** In a practice clone, open PT-1002 and enter `Demo Reviewer`. Hold it with the reason `Confirm the scan`, then resume. Inspect [the internal detail response](http://127.0.0.1:3000/api/orders/PT-1002). Starting from the seed, expect version 2, DOCS_CHECKED, cleared active hold fields and two events retaining the reason. Restart and check those values again.
+## AI usage and ownership
 
-## Verification, learning and ownership
+Codex assisted with planning, implementation, tests, documentation and review. The original AI-assisted implementation passed 51 tests, yet one browser double-click on PT-1006 issued **and** delivered the document. Each click used a current version, so both writes passed optimistic concurrency checks. The correction added a synchronous submission guard and an explicit success receipt. A component test and a production browser regression now exercise that failure. The verification described above was run with Codex.
 
-`npm test` runs calendar, transition, API, queue and component tests. Integration tests construct a disposable SQLite database, apply the real migration and replace the handler client. `npm run typecheck`, `npm run lint` and `npm run build` provide the additional checks. See [the verification record](implementation.md) for observed results and [the recording outline](DEMO.md) for a four-minute walkthrough.
+## Limitations and future improvements
 
-**AI disclosure.** Codex read the supplied brief, wrote the plan and implementation, ran the automated checks and prepared the handoff. During verification, the first migration failed on Windows when the SQLite file did not exist. Opening the file in append mode before migration fixed clean startup and preserved existing data. The observed agent session took approximately 30 minutes, including installation, browser checks and documentation. The 5 h 40 min in the plan is a human work estimate. Candidate time and personal verification are still to be supplied.
+Staff routes assume a trusted local machine; typed names provide attribution. A shared deployment would need authenticated staff, authorization and a shared database for multiple servers. Cross-tab notifications work within the same browser storage partition. Other devices refresh on return or reload. Staff still review duplicates manually. Browser verification covered Windows Chrome and emulated touch; physical devices and screen readers would be useful next checks.
 
-**Candidate input before submission.** Identify one tool here that was genuinely new to you and describe what you tried, observed and can now explain. If Prisma was familiar, consider Vitest, Next route handlers or another tool you actually learned. Add the checks you personally performed, actual time spent and how AI assistance fit your own contribution. The hands-on exercise above gives you a concrete observation to discuss.
+## Time spent
+
+The implementation plan budgets 5 hours 40 minutes of human work. This is a planning estimate. The repository does not contain a measured total for the candidate’s personal time.
