@@ -116,6 +116,14 @@ input, textarea { padding: 10px 12px; width: 100%; font-size: 15px; }
 .history small { display: block; }
 .detail [role="status"]:not(:empty) { margin-top: 13px; font-size: 14px; }
 .tracking-bar { background: #15353b; color: white; display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 17px clamp(16px, 6vw, 90px); }
+.morning-list { list-style: none; margin: 0; padding: 0; }
+.morning-list li { display: flex; align-items: flex-start; gap: 16px; padding: 16px 21px; border-top: 1px solid var(--line); }
+.rank { min-width: 33px; padding: 7px 4px; text-align: center; font: 600 14px ui-monospace, Consolas, monospace; border-radius: 6px; color: var(--teal); background: #edf4ef; }
+.rank-content { flex: 1; min-width: 0; }
+.rank-top, .rank-action { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
+.rank-customer, .rank-action { font-size: 13px; color: var(--muted); line-height: 1.5; }
+.rank-action { margin-top: 7px; }
+.rank-action strong { color: var(--ink); font-weight: 600; }
 .tracking-bar a { font-size: 13px; display: inline-flex; align-items: center; gap: 5px; text-decoration: none; }
 .tracking-main { max-width: 540px; padding: clamp(28px, 7vh, 78px) 16px 48px; margin: auto; }
 .tracking-symbol { display: inline-grid; place-items: center; color: var(--teal); background: #ddede4; width: 47px; height: 47px; border-radius: 12px; margin-bottom: 19px; }

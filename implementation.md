@@ -57,7 +57,7 @@ Staff open Today's 10 or All orders, select a reference, review warnings and his
 - [x] **3 · Persistence and API** — migrate disposable SQLite and test real handlers with malformed bodies, hold/resume, version collisions, event rollback, reseeding after edits, duplicate preservation, safe tracking keys and combined filters.
 - [x] **4 · Operations** — build staff list, totals, filters and detail actions. Exercise empty/error/loading states, refresh and history. Run focused tests.
 - [x] **5 · Tracking** — build separate customer form, plain-language status and safe next steps. Verify result clearing and privacy.
-- [ ] **6 · Morning queue** — rank, explain and act from live global list. Test seed order, ties, 40 orders, short lists, delivery and replacement by eleventh case.
+- [x] **6 · Morning queue** — rank, explain and act from live global list. Test seed order, ties, 40 orders, short lists, delivery and replacement by eleventh case.
 - [ ] **7 · Verification and handoff** — test clean copy (npm ci, npm test, npm run dev), restart after edit, lint, typecheck, production build, HTTP and browser smoke including mobile if available. Review files, record actual outcomes and gaps, commit README and DEMO.
 
 Use separate temporary databases and deterministic fixture builders. The baseline oracle is 12 total, 11 open, 4 late, 4 at risk, 3 on track, 1 delivered. Held + late returns PT-1009. PT-1011 takes the last morning slot ahead of PT-1006 because of the 14 Jan request. Review each milestone and commit only its relevant files.
@@ -73,3 +73,5 @@ Persistence milestone — 29 tests passed, including simultaneous requests and r
 Operations milestone — 32 tests passed, including combined filters, empty results, retry, required staff attribution and refresh after a stale submission. Type checking and lint passed after using Next navigation links.
 
 Tracking milestone — 35 tests, type checking and lint passed. UI tests cover held, late and delivered messages, clearing on edit and miss, and discarding an interrupted lookup response.
+
+Queue milestone — 39 tests, type checking and lint passed. The initial ten match the acceptance order. A delivery promotes PT-1006, duplicate rows retain both references and the 40-order fixture returns exactly ten.

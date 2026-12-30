@@ -43,6 +43,20 @@ afterAll(async () => {
 });
 
 describe("internal order handlers", () => {
+  it("returns the global seed queue, keeps late badges and promotes the next case after delivery", async () => {
+    const queue = async () => (await (await list(new Request(base+"orders?scope=queue"))).json()).orders;
+    const rows = await queue();
+    expect(rows.map((r:{reference:string}) => r.reference)).toEqual(
+      [1009,1001,1004,1012,1010,1002,1003,1007,1008,1011].map(n => "PT-" + n));
+    expect(rows[0]).toMatchObject({urgency:"Late",reason:"Follow-up due",triggerDate:"2026-12-31"});
+    expect(rows[7].nextAction).toContain("PT-1008");
+    expect(rows[9]).toMatchObject({reference:"PT-1011",reason:"Needed by",triggerDate:"2027-01-14"});
+    expect((await list(new Request(base+"orders?scope=queue&urgency=Late"))).status).toBe(400);
+    expect((await submit("PT-1010", advance)).status).toBe(200);
+    const updated = await queue();
+    expect(updated[9].reference).toBe("PT-1006");
+    expect(updated.some((r:{reference:string}) => r.reference === "PT-1010")).toBe(false);
+  });
   it("combines filters while keeping global counts and independent duplicate references", async () => {
     const data = await (await list(new Request(base + "orders?stage=ON_HOLD&urgency=Late"))).json();
     expect(data.orders.map((r: {reference:string}) => r.reference)).toEqual(["PT-1009"]);
