@@ -38,6 +38,7 @@ export interface Order {
   neededBy: string | null;
   heldFrom: Stage | null;
   holdReason: string | null;
+  archivedAt?: string | null;
   imported?: boolean;
   version: number;
 }

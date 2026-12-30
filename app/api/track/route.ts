@@ -8,7 +8,7 @@ import { parseLookup } from "@/lib/validation";
 export function POST(request: Request) {
   return respond(async () => {
     const credentials = parseLookup(await jsonBody(request));
-    const order = await db.order.findFirst({ where: credentials });
+    const order = await db.order.findFirst({ where: { ...credentials, archivedAt: null } });
     if (!order) throw new RequestError(404, "No order matches those details.");
     return customerView(order, businessDate());
   });

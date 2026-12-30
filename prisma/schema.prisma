@@ -37,7 +37,10 @@ model Order {
   imported     Boolean      @default(true)
   createKey    String?      @unique
   createDigest String?
+  archivedAt   String?
   events       OrderEvent[]
+
+  @@index([archivedAt])
 }
 
 model OrderEvent {
@@ -48,6 +51,7 @@ model OrderEvent {
   oldStage       Stage
   newStage       Stage
   actor          String
+  detail         String?
   timestamp      DateTime @default(now())
   heldFrom       Stage?
   holdReason     String?

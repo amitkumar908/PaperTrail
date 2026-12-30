@@ -85,3 +85,22 @@ it("rolls back the audit insertion when the conditional row update fails", async
   expect(result.order).toMatchObject({ stage: "SUBMITTED", version: 0 });
   expect(result.history).toEqual([]);
 });
+
+it("requires editor access throughout intake, editing and reversible archival", async () => {
+  const body = { requestId: crypto.randomUUID(), actor: "Staff", service: "FINGERPRINT", receivedOn: "2027-01-11", neededBy: null, customerName: "Demo", email: "demo@example.com" };
+  expect((await call("/api/orders", body)).status).toBe(403);
+  const { reference } = await (await call("/api/orders", body, editorKey)).json();
+  expect(reference).toBe("PT-1013");
+  expect(await (await call("/api/orders", body, editorKey)).json()).toEqual({ reference });
+  const url = "/api/orders/" + reference;
+  for (const [version, fields] of [
+    { action: "edit", customerName: "Corrected", email: body.email, neededBy: null },
+    { action: "archive", reason: "Cancelled" }, { action: "restore" },
+  ].entries()) {
+    const input = { ...fields, actor: "Staff", expectedVersion: version };
+    expect((await call(url + "/management", input)).status).toBe(403);
+    expect((await call(url + "/management", input, editorKey)).status).toBe(200);
+    expect((await call("/api/track", { reference, email: body.email })).status).toBe(version === 1 ? 404 : 200);
+  }
+  expect((await (await call(url)).json()).history).toHaveLength(4);
+});

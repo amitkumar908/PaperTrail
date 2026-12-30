@@ -17,7 +17,7 @@ export function GET(_: Request, context: ReferenceContext) {
       const record = await tx.order.findUnique({ where: { reference } });
       if (!record) throw new RequestError(404, "Order not found.");
       const peers = await tx.order.findMany({
-        where: { ...duplicateFields(record), reference: { not: reference } },
+        where: { ...duplicateFields(record), archivedAt: null, reference: { not: reference } },
         select: { reference: true },
         orderBy: { reference: "asc" },
       });

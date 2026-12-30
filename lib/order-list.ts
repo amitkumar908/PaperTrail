@@ -13,13 +13,13 @@ export async function orderList(request: Request, date: string, readOrders: () =
     [...params.keys()].some(
       (key) => !["stage", "urgency", "scope", "asOf"].includes(key) || params.getAll(key).length > 1,
     ) ||
-    (scope !== null && (scope !== "queue" || stage !== null || urgency !== null)) ||
+    (scope !== null && (!["queue", "archived"].includes(scope) || (scope === "queue" && (stage !== null || urgency !== null)))) ||
     (stage !== null && stage !== "OPEN" && !stages.some((value) => value === stage)) ||
     (urgency !== null && !urgencies.some((value) => value === urgency))
   ) {
     throw new RequestError(400, "Invalid order filters.");
   }
-  const rows = summarize(await readOrders(), asOf);
+  const rows = summarize((await readOrders()).filter(row => Boolean(row.archivedAt) === (scope === "archived")), asOf);
   const summary = { businessDate: date, asOf, counts: totals(rows) };
   if (scope === "queue") return { ...summary, scope, orders: morningQueue(rows) };
   return {

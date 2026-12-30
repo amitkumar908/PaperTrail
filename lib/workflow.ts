@@ -8,6 +8,7 @@ export async function applyAction(reference: string, input: ActionInput, today: 
   return db.$transaction(async (tx) => {
     const order = await tx.order.findUnique({ where: { reference } });
     if (!order) throw new RequestError(404, "Order not found.");
+    if (order.archivedAt) throw new RequestError(409, "Restore this order before updating it.");
     if (order.version !== input.expectedVersion) throw conflict();
     const change = transition(order, input);
     const updated = await tx.order.updateMany({

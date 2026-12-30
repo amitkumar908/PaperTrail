@@ -10,7 +10,7 @@ export function summarizeOrder(order: Order, today: string, related: string[]) {
   // Explicit staff projection keeps retry credentials out of all read responses.
   const { reference, customerName, email, service, receivedOn, stage, stageSince, neededBy, heldFrom, holdReason, version } = order;
   return { reference, customerName, email, service, receivedOn, stage, stageSince, neededBy, heldFrom, holdReason, version,
-    imported: Boolean(order.imported), due, urgency: urgency(order.stage, due, today), related };
+    archivedAt: order.archivedAt ?? null, imported: Boolean(order.imported), due, urgency: urgency(order.stage, due, today), related };
 }
 
 export function summarize(orders: Order[], today: string) {

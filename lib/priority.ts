@@ -12,7 +12,7 @@ const serviceActions: Record<ActiveStage, string> = {
 
 export function morningQueue(rows: StaffOrder[]) {
   const ranked = rows.flatMap((row) => {
-    if (row.stage === "DELIVERED") return [];
+    if (row.archivedAt || row.stage === "DELIVERED") return [];
     let triggerDate = row.due;
     let reason = "Service due";
     let nextAction =

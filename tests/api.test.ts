@@ -1,3 +1,4 @@
+import { POST as manage } from "../app/api/orders/[reference]/management/route";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -308,4 +309,34 @@ it("accepts a weekend receipt and rolls back intake if an audit insert fails", a
     expect((await create(json({ ...intake, requestId: crypto.randomUUID() }))).status).toBe(500);
     expect(await testDb.order.count()).toBe(13);
   } finally { await testDb.$executeRawUnsafe("DROP TRIGGER fail_create"); }
+});
+
+it("protects imports and audits versioned corrections, archive and restoration", async () => {
+  const { reference } = await (await create(json(intake))).json();
+  const change = (ref: string, action: string, expectedVersion: number, extra = {}) =>
+    manage(json({ actor: "Reviewer", action, expectedVersion, ...extra }), context(ref));
+  expect((await change("PT-1001", "archive", 0, { reason: "test" })).status).toBe(409);
+  const edit = { customerName: "Corrected", email: "new@example.com", neededBy: "2027-01-12" };
+  expect((await change(reference, "edit", 0, { ...edit, email: "bad" })).status).toBe(400);
+  expect((await change(reference, "edit", 0, edit)).status).toBe(200);
+  expect((await change(reference, "edit", 1, edit)).status).toBe(400);
+  expect((await change(reference, "archive", 0, { reason: "Old tab" })).status).toBe(409);
+  expect((await track(json({ reference, email: intake.email }))).status).toBe(404);
+  expect((await track(json({ reference, email: edit.email }))).status).toBe(200);
+  expect((await change(reference, "archive", 1, { reason: "Withdrawn" })).status).toBe(200);
+  for (const suffix of ["", "?scope=queue"]) {
+    const data = await (await list(new Request(base + suffix))).json();
+    expect(data.orders.map((r: {reference: string}) => r.reference)).not.toContain(reference);
+    expect(data.counts.total).toBe(12);
+  }
+  expect((await submit(reference, { ...advance, expectedVersion: 2 })).status).toBe(409);
+  expect((await track(json({ reference, email: edit.email }))).status).toBe(404);
+  const archived = await (await list(new Request(base + "?scope=archived"))).json();
+  expect(archived.orders).toHaveLength(1);
+  expect((await change(reference, "restore", 2)).status).toBe(200);
+  const data = await (await detail(new Request(base), context(reference))).json();
+  expect(data.order).toMatchObject({ stage: "RECEIVED", due: "2027-01-14", archivedAt: null, version: 3 });
+  expect(data.history.map((e: {action:string}) => e.action)).toEqual(["create","edit","archive","restore"]);
+  expect(data.history[1].detail).toContain("2027-01-13 → 2027-01-12");
+  expect(data.history[1].detail).not.toContain(edit.email);
 });

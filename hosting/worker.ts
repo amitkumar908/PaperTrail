@@ -1,3 +1,4 @@
+import { managementChange } from "../lib/management";
 import { payloadDigest, insertOrder, insertValues, creationEvent, creationReceipt, confirmCreation } from "../lib/create-order";
 import { parseCreate } from "../lib/validation";
 import type { D1Database } from "@cloudflare/workers-types";
@@ -41,8 +42,8 @@ async function details(db: D1Database, reference: string) {
     db.prepare('SELECT * FROM "Order" WHERE reference=?').bind(reference),
     db.prepare(`SELECT p.reference FROM "Order" p JOIN "Order" o
       ON p.email=o.email AND p.service=o.service AND p.receivedOn=o.receivedOn
-      WHERE o.reference=? AND p.reference<>o.reference ORDER BY p.reference`).bind(reference),
-    db.prepare(`SELECT id, orderReference, actor, action, oldStage, newStage, heldFrom, holdReason,
+      WHERE p.archivedAt IS NULL AND o.reference=? AND p.reference<>o.reference ORDER BY p.reference`).bind(reference),
+    db.prepare(`SELECT id, detail, orderReference, actor, action, oldStage, newStage, heldFrom, holdReason,
       strftime('%Y-%m-%dT%H:%M:%fZ', timestamp) AS timestamp FROM OrderEvent
       WHERE orderReference=? ORDER BY id`).bind(reference),
   ]);
@@ -58,6 +59,7 @@ async function mutate(request: Request, db: D1Database, reference: string) {
   const row = await db.prepare('SELECT * FROM "Order" WHERE reference=?').bind(reference).first<Order>();
   if (!row) throw new RequestError(404, "Order not found.");
   const conflict = () => new RequestError(409, "This order changed. Refresh its details before trying again.");
+  if (row.archivedAt) throw new RequestError(409, "Restore this order before updating it.");
   if (row.version !== input.expectedVersion) throw conflict();
   const next = transition(row, input);
   const hold = input.action === "resume" ? row : next;
@@ -92,7 +94,7 @@ async function api(request: Request, env: Bindings, path: string) {
   }
   if (request.method === "POST" && path === "/api/track") {
     const input = parseLookup(await jsonBody(request));
-    const order = await env.DB.prepare('SELECT * FROM "Order" WHERE reference=? AND email=?')
+    const order = await env.DB.prepare('SELECT * FROM "Order" WHERE archivedAt IS NULL AND reference=? AND email=?')
       .bind(input.reference, input.email).first<Order>();
     if (!order) throw new RequestError(404, "No order matches those details.");
     return customerView(order, today);
@@ -101,12 +103,27 @@ async function api(request: Request, env: Bindings, path: string) {
     requireEditor(request, env);
     return seedDemo(env.DB);
   }
-  const match = /^\/api\/orders\/([^/]+)(\/actions)?$/.exec(path);
+  const match = /^\/api\/orders\/([^/]+)(\/actions|\/management)?$/.exec(path);
   if (match) {
     const reference = normalizeReference(decodeURIComponent(match[1]));
     if (!match[2] && request.method === "GET") return details(env.DB, reference);
     if (match[2] && request.method === "POST") {
       requireEditor(request, env);
+      if (match[2] === "/management") {
+        const row = await env.DB.prepare('SELECT * FROM "Order" WHERE reference=?').bind(reference).first<Order>();
+        if (!row) throw new RequestError(404, "Order not found.");
+        const { data, detail, actor, action } = managementChange(row, await jsonBody(request));
+        const next = { ...row, ...data };
+        const [, update] = await env.DB.batch([
+          env.DB.prepare(`INSERT INTO OrderEvent(orderReference, actor, action, oldStage, newStage, detail)
+            SELECT reference, ?, ?, stage, stage, ? FROM "Order" WHERE reference=? AND version=?`)
+            .bind(actor, action, detail, reference, row.version),
+          env.DB.prepare(`UPDATE "Order" SET customerName=?, email=?, neededBy=?, archivedAt=?, version=version+1
+            WHERE reference=? AND version=?`).bind(next.customerName, next.email, next.neededBy, next.archivedAt ?? null, reference, row.version),
+        ]);
+        if (!update.meta.changes) throw new RequestError(409, "Another employee updated this order.");
+        return { reference, version: row.version + 1 };
+      }
       return mutate(request, env.DB, reference);
     }
   }

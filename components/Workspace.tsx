@@ -2,7 +2,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import {
-  Activity,
+  Activity, Archive,
   ArrowUpRight,
 
   CheckCircle2,
@@ -33,7 +33,7 @@ type ListData = { requiresEditorKey?: boolean; businessDate: string; counts: Ret
   | { scope: "queue"; orders: RankedOrder[] }
 );
 
-export function Workspace({ morning = false }: { morning?: boolean }) {
+export function Workspace({ morning = false, archived = false }: { morning?: boolean; archived?: boolean }) {
   const [adding, setAdding] = useState(false);
   const [created, setCreated] = useState("");
   const [stage, setStage] = useState("");
@@ -45,6 +45,7 @@ export function Workspace({ morning = false }: { morning?: boolean }) {
   const query = new URLSearchParams();
   if (stage) query.set("stage", stage);
   if (urgency) query.set("urgency", urgency);
+  if (archived) query.set("scope", "archived");
   if (morning) query.set("scope", "queue");
   if (preview.date) query.set("asOf", preview.date);
   const result = useResource<ListData>(
@@ -92,8 +93,8 @@ export function Workspace({ morning = false }: { morning?: boolean }) {
         <nav aria-label="Operations views">
           <span className="nav-label">Workspace</span>
           <Link
-            className={"nav-item" + (!morning ? " current" : "")}
-            aria-current={!morning ? "page" : undefined}
+            className={"nav-item" + (!morning && !archived ? " current" : "")}
+            aria-current={!morning && !archived ? "page" : undefined}
             href="/"
           >
             <Rows3 size={18} />
@@ -107,6 +108,8 @@ export function Workspace({ morning = false }: { morning?: boolean }) {
             <Sunrise size={18} />
             Today’s 10
           </Link>
+          <span className="nav-label">Management</span>
+          <Link className={"nav-item" + (archived ? " current" : "")} aria-current={archived ? "page" : undefined} href="/archived"><Archive size={18}/>Archived orders</Link>
         </nav>
         <div className="side-bottom">
           <Link prefetch={false} className="nav-item portal" href="/track">
@@ -127,18 +130,18 @@ export function Workspace({ morning = false }: { morning?: boolean }) {
         <div className="content">
           {preview.date && <div className="preview-banner" role="status">Previewing deadlines as of {displayDay(preview.date, true)}. Read-only. <button className="secondary" onClick={() => preview.select("")}>Exit preview</button></div>}
           <div className="page-heading">
-            {!morning && !preview.date && <button className="primary add-order" disabled={!data} onClick={() => setAdding(true)}>+ Add order</button>}
+            {!morning && !archived && !preview.date && <button className="primary add-order" disabled={!data} onClick={() => setAdding(true)}>+ Add order</button>}
             <h1 id="workspace-title" tabIndex={-1}>
-              {morning ? "Today’s 10" : "Order register"}
+              {morning ? "Today’s 10" : archived ? "Archived orders" : "Order register"}
             </h1>
             <p>
               {morning
                 ? "The next ten open orders to work, in priority order."
-                : "Review document orders, deadlines and stage changes."}
+                : archived ? "Review archived cases and restore them to the active register." : "Review document orders, deadlines and stage changes."}
             </p>
           </div>
           {created && <div className="preview-banner" role="status">Order {created} created successfully. <button className="secondary" onClick={() => setReference(created)}>View newly created order</button></div>}
-          <div className="metrics">
+          {!archived && <div className="metrics">
             {[
               {
                 title: morning ? "Selected today" : "Open orders",
@@ -199,7 +202,7 @@ export function Workspace({ morning = false }: { morning?: boolean }) {
                 </button>
               );
             })}
-          </div>
+          </div>}
           {morning ? (
             <MorningList
               businessDate={preview.date || data?.businessDate}
@@ -212,7 +215,7 @@ export function Workspace({ morning = false }: { morning?: boolean }) {
             <section className="panel" aria-label="Order register">
               <div className="panel-head">
                 <div>
-                  <h2>All orders</h2>
+                  <h2>{archived ? "Archive" : "All orders"}</h2>
                   <p>
                     {data
                       ? filtered

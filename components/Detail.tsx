@@ -15,9 +15,11 @@ import { displayDay, deadlineLabel, urgency } from "@/lib/calendar";
 import { ACTOR_LIMIT, REASON_LIMIT } from "@/lib/validation";
 import type { StaffOrder } from "@/lib/orders";
 import { ApiError, postJson, useResource } from "./client";
+import { ManageOrder, type ManagementMode } from "./ManageOrder";
 import { Status } from "./Status";
 
 interface HistoryItem {
+  detail?: string;
   id: number;
   oldStage: Stage;
   newStage: Stage;
@@ -51,6 +53,7 @@ export function Detail({
   const dialog = useRef<HTMLDialogElement>(null);
   const url = "/api/orders/" + encodeURIComponent(reference);
   const result = useResource<Details>(url, revision);
+  const [mode, setMode] = useState<ManagementMode | null>(null);
   const [actor, setActor] = useState("");
   const [editorKey, setEditorKey] = useState("");
   const [reason, setReason] = useState("");
@@ -189,7 +192,14 @@ export function Detail({
             </div>
           )}
           {preview && <p className="notice">Read-only date preview</p>}
-          {!preview && !receipt && order.stage !== "DELIVERED" && (
+          {order.archivedAt && <p className="notice">Archived {displayDay(order.archivedAt.slice(0, 10), true)}</p>}
+          {!preview && !receipt && !mode && !pending && <div className="button-row">
+            {!order.archivedAt && order.stage !== "DELIVERED" && <button className="secondary" onClick={() => setMode("edit")}>Edit order</button>}
+            {!order.imported && !order.archivedAt && <button className="secondary" onClick={() => setMode("archive")}>Archive order</button>}
+            {order.archivedAt && <button className="secondary" onClick={() => setMode("restore")}>Restore order</button>}
+          </div>}
+          {!preview && !receipt && mode && <ManageOrder mode={mode} order={order} requiresKey={Boolean(result?.data?.requiresEditorKey)} refresh={refresh} cancel={() => setMode(null)} saved={message => { setReceipt(message); setMode(null); setDraftVersion(null); onSaved(); }} />}
+          {!preview && !mode && !order.archivedAt && !receipt && order.stage !== "DELIVERED" && (
             <form className="action-form" onSubmit={submit}>
               <h3>Update order</h3>
               {result.data?.requiresEditorKey && <p>Demo changes require an editor key.</p>}
@@ -314,7 +324,7 @@ export function Detail({
             <Clock3 size={17} /> Change history
           </h3>
           <p className="muted">
-            History starts with the imported snapshot. Event times are shown in UTC.
+            {order?.imported ? "History starts with the imported snapshot." : "History begins at order creation."} Event times are shown in UTC.
           </p>
           {result.data.history.length === 0 ? (
             <p>No changes recorded in PaperTrail.</p>
@@ -323,12 +333,13 @@ export function Detail({
               {result.data.history.map((e) => (
                 <li key={e.id}>
                   <strong>
-                    {stageLabel[e.oldStage]} → {stageLabel[e.newStage]}
+                    {({ create: "Order created", edit: "Customer information updated", archive: "Order archived", restore: "Order restored" } as Record<string,string>)[e.action] || (stageLabel[e.oldStage] + " → " + stageLabel[e.newStage])}
                   </strong>
                   <small>
                     {e.actor} · {new Date(e.timestamp).toISOString().replace("T", " ").slice(0, 19)}{" "}
                     UTC
                   </small>
+                  {e.detail && <p>{e.detail}</p>}
                   {e.holdReason && <p>{e.holdReason}</p>}
                 </li>
               ))}
