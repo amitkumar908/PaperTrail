@@ -28,7 +28,15 @@ try {
     if (!item.isFile()) continue;
     const file = join(item.parentPath, item.name);
     if (!/\.(html|txt|css|js|json)$/.test(file)) throw new Error("Unexpected page asset: " + item.name);
-    pages["/" + relative(pagesDir, file).replaceAll("\\", "/")] = await readFile(file, "utf8");
+    const path = "/" + relative(pagesDir, file).replaceAll("\\", "/");
+    const body = await readFile(file, "utf8");
+    pages[path] = body;
+    // Next's client requests flattened segment names when prefetching an exported route.
+    const segment = path.indexOf("/__next.");
+    if (segment !== -1 && path.endsWith(".txt")) {
+      const flat = path.slice(0, segment + 1) + path.slice(segment + 1).replaceAll("/", ".");
+      pages[flat] = body;
+    }
   }
   for (const file of ["/index.html", "/morning.html", "/track.html"])
     if (!pages[file]) throw new Error("Missing exported page: " + file);
