@@ -38,13 +38,7 @@ try {
     define: { EXPORTED_PAGES: JSON.stringify(pages) } });
   await mkdir(join(out, ".openai"), { recursive: true });
   await cp(".openai/hosting.json", join(out, ".openai/hosting.json"));
-  // Package the same tracked SQLite schema that the local app migrates.
-  await mkdir(join(out, "drizzle/meta"), { recursive: true });
-  const sql = await readFile("prisma/migrations/20270101000000_initial/migration.sql", "utf8");
-  await writeFile(join(out, "drizzle/0000_papertrail.sql"), sql.trim().split(/;\s*(?=-- Create)/)
-    .join(";\n--> statement-breakpoint\n"));
-  await writeFile(join(out, "drizzle/meta/_journal.json"), JSON.stringify({ version: "7", dialect: "sqlite",
-    entries: [{ idx: 0, version: "6", when: 1798588800000, tag: "0000_papertrail", breakpoints: true }] }));
+  await cp("drizzle", join(out, "drizzle"), { recursive: true });
 } finally {
   if (resolve(frontend, "..") === scratch) await rm(frontend, { recursive: true, force: true });
 }

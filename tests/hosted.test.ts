@@ -43,7 +43,7 @@ function call(path: string, body?: unknown, key?: string, configured: string | u
 }
 beforeEach(async () => {
   sqlite = new DatabaseSync(":memory:");
-  sqlite.exec(readFileSync("prisma/migrations/20270101000000_initial/migration.sql", "utf8"));
+  sqlite.exec(readFileSync("drizzle/0000_papertrail.sql", "utf8"));
   expect((await call("/api/demo/seed", {}, editorKey)).status).toBe(200);
 });
 afterEach(() => sqlite.close());
