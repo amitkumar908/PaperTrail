@@ -129,7 +129,7 @@ it("loads the register, combines filters, shows empty results and resets", async
   await screen.findByRole("button", { name: "TEST-01" });
   fireEvent.change(screen.getByLabelText("Stage"), { target: { value: "ON_HOLD" } });
   fireEvent.change(screen.getByLabelText("Urgency"), { target: { value: "Late" } });
-  await screen.findByText("No orders match these filters.");
+  await screen.findByText("No orders match your current search and filters.");
   expect(screen.getByText("Showing 0 of 1 orders")).toBeTruthy();
   expect(fetcher.mock.calls.some(([url]) => url.endsWith("stage=ON_HOLD&urgency=Late"))).toBe(true);
   fireEvent.click(screen.getByRole("button", { name: "Reset" }));

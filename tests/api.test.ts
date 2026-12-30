@@ -113,6 +113,7 @@ describe("internal order handlers", () => {
       late: 4,
       atRisk: 4,
       onTrack: 3,
+      onHold: 2,
       delivered: 1,
     });
     for (const [ref, peer] of [

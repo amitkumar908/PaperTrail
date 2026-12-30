@@ -33,6 +33,7 @@ export function totals(rows: StaffOrder[]) {
     late: count("Late"),
     atRisk: count("At risk"),
     onTrack: count("On track"),
+    onHold: rows.filter(row => row.stage === "ON_HOLD").length,
     delivered,
   };
 }

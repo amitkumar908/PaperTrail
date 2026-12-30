@@ -1,13 +1,15 @@
 import { ChevronRight } from "lucide-react";
-import { displayDay } from "@/lib/calendar";
+import { deadlineLabel, displayDay } from "@/lib/calendar";
 import { serviceLabel, stageLabel } from "@/lib/domain";
 import type { StaffOrder } from "@/lib/orders";
 import { Status } from "./Status";
 
 export function OrderTable({
+  date,
   rows,
   open,
 }: {
+  date: string;
   rows: StaffOrder[];
   open: (reference: string) => void;
 }) {
@@ -20,6 +22,7 @@ export function OrderTable({
               "Reference",
               "Customer / Service",
               "Stage",
+              "Received",
               "Service due",
               "Urgency",
               "Requested by",
@@ -47,7 +50,8 @@ export function OrderTable({
               <td data-label="Stage">
                 <span className="stage">{stageLabel[row.stage]}</span>
               </td>
-              <td data-label="Service due">{displayDay(row.due)}</td>
+              <td data-label="Received">{displayDay(row.receivedOn, true)}</td>
+              <td data-label="Service due">{displayDay(row.due, true)}<small>{deadlineLabel(row.stage, row.due, date)}</small></td>
               <td data-label="Urgency">
                 <Status value={row.urgency} />
               </td>

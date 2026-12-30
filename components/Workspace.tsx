@@ -1,25 +1,25 @@
 "use client";
 import { useState } from "react";
-import Link from "next/link";
+import { Navigation } from "./Navigation";
+import { RegisterOptions } from "./RegisterOptions";
+import { initialFilters, registerRows } from "@/lib/register";
 import {
-  Activity, Archive,
-  ArrowUpRight,
+  Activity, PauseCircle, PackageCheck,
 
   CheckCircle2,
   Clock3,
-  FolderOpen,
+
   Layers3,
   ListFilter,
   RotateCcw,
   Rows3,
-  Sunrise,
+
   TriangleAlert,
 } from "lucide-react";
 import { stageLabel, stages, urgencies } from "@/lib/domain";
 import { displayDay } from "@/lib/calendar";
 import { totals, type StaffOrder } from "@/lib/orders";
 import { BusinessDate, usePreview } from "./BusinessDate";
-import { Brand } from "./Brand";
 import { OrderTable } from "./OrderTable";
 import { AddOrder } from "./AddOrder";
 import { Detail } from "./Detail";
@@ -38,6 +38,7 @@ export function Workspace({ morning = false, archived = false }: { morning?: boo
   const [created, setCreated] = useState("");
   const [stage, setStage] = useState("");
   const [urgency, setUrgency] = useState("");
+  const [options, setOptions] = useState(initialFilters);
   const [search, setSearch] = useState("");
   const [reference, setReference] = useState<string | null>(null);
   const { revision, refresh, changed } = useOrderSync();
@@ -54,14 +55,10 @@ export function Workspace({ morning = false, archived = false }: { morning?: boo
   );
   const data = result?.data;
   const counts = data?.scope === "queue" ? totals(data.orders) : data?.counts;
-  const term = search.trim().toLowerCase();
-  const filtered = Boolean(stage || urgency || term);
-  const matches =
-    data?.orders.filter(
-      (row) =>
-        row.reference.toLowerCase().includes(term) || row.customerName.toLowerCase().includes(term),
-    ) ?? [];
+  const filtered = Boolean(stage || urgency || search.trim() || options.service || options.receivedFrom || options.receivedTo || options.dueFrom || options.dueTo);
+  const matches = registerRows(data?.orders ?? [], search, options);
   function resetFilters() {
+    setOptions(initialFilters);
     setStage("");
     setUrgency("");
     setSearch("");
@@ -88,37 +85,7 @@ export function Workspace({ morning = false, archived = false }: { morning?: boo
 
   return (
     <div className="workspace">
-      <aside className="sidebar">
-        <Brand />
-        <nav aria-label="Operations views">
-          <span className="nav-label">Workspace</span>
-          <Link
-            className={"nav-item" + (!morning && !archived ? " current" : "")}
-            aria-current={!morning && !archived ? "page" : undefined}
-            href="/"
-          >
-            <Rows3 size={18} />
-            All orders
-          </Link>
-          <Link
-            className={"nav-item" + (morning ? " current" : "")}
-            aria-current={morning ? "page" : undefined}
-            href="/morning"
-          >
-            <Sunrise size={18} />
-            Today’s 10
-          </Link>
-          <span className="nav-label">Management</span>
-          <Link className={"nav-item" + (archived ? " current" : "")} aria-current={archived ? "page" : undefined} href="/archived"><Archive size={18}/>Archived orders</Link>
-        </nav>
-        <div className="side-bottom">
-          <Link prefetch={false} className="nav-item portal" href="/track">
-            <FolderOpen size={18} />
-            Customer tracking
-            <ArrowUpRight size={15} />
-          </Link>
-        </div>
-      </aside>
+      <Navigation current={morning ? "/morning" : archived ? "/archived" : "/"} add={data && !preview.date ? () => setAdding(true) : undefined}/>
       <main className="main-area">
         <header className="topbar">
           <span>
@@ -141,8 +108,9 @@ export function Workspace({ morning = false, archived = false }: { morning?: boo
             </p>
           </div>
           {created && <div className="preview-banner" role="status">Order {created} created successfully. <button className="secondary" onClick={() => setReference(created)}>View newly created order</button></div>}
-          {!archived && <div className="metrics">
+          {!archived && <div className={"metrics" + (morning ? "" : " register-metrics")}>
             {[
+              ...(!morning ? [{ title: "Total orders", value: counts?.total, icon: Rows3, tone: "blue" }] : []),
               {
                 title: morning ? "Selected today" : "Open orders",
                 value:
@@ -168,6 +136,10 @@ export function Workspace({ morning = false, archived = false }: { morning?: boo
                 icon: CheckCircle2,
                 tone: "green",
               },
+              ...(!morning ? [
+                { title: "On hold", value: counts?.onHold, icon: PauseCircle, tone: "amber" },
+                { title: "Delivered", value: counts?.delivered, icon: PackageCheck, tone: "blue" },
+              ] : []),
             ].map((m) => {
               const content = (
                 <>
@@ -175,7 +147,7 @@ export function Workspace({ morning = false, archived = false }: { morning?: boo
                     <span>{m.title}</span>
                     <m.icon size={17} />
                   </span>
-                  <strong id={`metric-count-${m.tone}`}>{m.value ?? "—"}</strong>
+                  <strong id={`metric-count-${m.title.replaceAll(" ", "-")}`}>{m.value ?? "—"}</strong>
                 </>
               );
               if (morning)
@@ -184,18 +156,19 @@ export function Workspace({ morning = false, archived = false }: { morning?: boo
                     {content}
                   </div>
                 );
-              const open = m.title === "Open orders";
-              const active = open ? stage === "OPEN" && !urgency : !stage && urgency === m.title;
+              const stageValue = ({ "Open orders": "OPEN", "On hold": "ON_HOLD", Delivered: "DELIVERED" } as Record<string,string>)[m.title] || "";
+              const urgencyValue = ["Late","At risk","On track"].includes(m.title) ? m.title : "";
+              const active = m.title === "Total orders" ? !filtered : stage === stageValue && urgency === urgencyValue;
               return (
                 <button
                   key={m.title}
                   className={"metric " + m.tone}
                   aria-pressed={active}
                   aria-label={m.title}
-                  aria-describedby={`metric-count-${m.tone}`}
+                  aria-describedby={`metric-count-${m.title.replaceAll(" ", "-")}`}
                   onClick={() => {
-                    setStage(open ? "OPEN" : "");
-                    setUrgency(open ? "" : m.title);
+                    if (m.title === "Total orders") resetFilters();
+                    else { setStage(stageValue); setUrgency(urgencyValue); }
                   }}
                 >
                   {content}
@@ -234,7 +207,7 @@ export function Workspace({ morning = false, archived = false }: { morning?: boo
                     id="search"
                     type="search"
                     value={search}
-                    placeholder="Reference or customer"
+                    placeholder="Reference, name or email"
                     onChange={(e) => setSearch(e.target.value)}
                   />
                   {search && (
@@ -268,9 +241,10 @@ export function Workspace({ morning = false, archived = false }: { morning?: boo
                     ))}
                   </select>
                 </div>
+                <RegisterOptions filters={options} change={setOptions}/>
                 <button
                   className="reset"
-                  disabled={!stage && !urgency && !search}
+                  disabled={!filtered && options.sort === "reference"}
                   onClick={resetFilters}
                 >
                   <RotateCcw size={13} />
@@ -280,14 +254,15 @@ export function Workspace({ morning = false, archived = false }: { morning?: boo
               {feedback}
               {data &&
                 (matches.length ? (
-                  <OrderTable rows={matches} open={setReference} />
+                  <OrderTable date={preview.date || data.businessDate} rows={matches} open={setReference} />
                 ) : (
                   <div className="empty">
                     <p>
                       {filtered
-                        ? "No orders match these filters."
+                        ? "No orders match your current search and filters."
                         : "There are no orders in the register."}
                     </p>
+                    {!archived && !preview.date && <button className="secondary" onClick={() => setAdding(true)}>+ Add order</button>}
                     {filtered && (
                       <button className="secondary" onClick={resetFilters}>
                         Clear all filters

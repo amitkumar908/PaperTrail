@@ -53,7 +53,7 @@ const advance = { action: "advance", expectedVersion: 0, actor: "Demo operator" 
 
 it("keeps the hosted seed, ranked queue and public tracking projection consistent", async () => {
   const queue = await (await call("/api/orders?scope=queue")).json();
-  expect(queue.counts).toEqual({ total: 12, open: 11, late: 4, atRisk: 4, onTrack: 3, delivered: 1 });
+  expect(queue.counts).toEqual({ total: 12, open: 11, late: 4, atRisk: 4, onTrack: 3, onHold: 2, delivered: 1 });
   expect(queue.orders.map((r: {reference: string}) => r.reference)).toEqual(
     [1009,1001,1004,1012,1010,1002,1003,1007,1008,1011].map((n) => "PT-" + n));
   const tracked = await call("/api/track", { reference: "pt-1003", email: " MEI.TANAKA@example.com " });

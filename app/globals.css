@@ -193,3 +193,34 @@ input, textarea { padding: 10px 12px; width: 100%; font-size: 15px; }
 .action-form legend { font-weight:650; margin-bottom:12px; }
 .action-form > .button-row { margin:18px 0; }
 .deadline-preview { background:#e7f3ed; border-radius:6px; padding:12px; font-size:14px; }
+
+.sidebar, .nav-drawer, .mobile-bar { background:#113d39; color:#edf6f1; }
+.sidebar nav { margin-top:36px; }
+.nav-label:not(:first-child) { margin-top:26px; }
+.nav-create { display:flex; align-items:center; justify-content:center; gap:6px; width:100%; margin-top:20px; padding:10px; border:1px solid #699389; border-radius:6px; color:white; background:#21564b; }
+.nav-create:hover { background:#306859; }
+.mobile-bar { display:none; }
+.nav-drawer { margin:0; height:100dvh; max-height:100dvh; width:min(295px,90vw); padding:20px; border:none; }
+.nav-drawer::backdrop { background:#102b2a80; }
+.nav-drawer .side-bottom { margin-top:32px; }
+.mobile-bar .icon-button,.nav-drawer .icon-button { color:white; border-color:#718e85; }
+.main-area { min-width:0; }
+.panel,.metric { box-shadow:0 1px 3px #173c3810; }
+h1 { font-size:clamp(28px,2.6vw,38px); }
+.register-metrics { grid-template-columns:repeat(7,minmax(0,1fr)); gap:8px; }
+.register-metrics .metric { padding:12px; }
+.register-metrics .metric-top { align-items:flex-start; }
+.register-metrics .metric-top svg { width:22px; height:22px; padding:3px; }
+.range-filters { font-size:13px; }
+.range-filters summary { cursor:pointer; color:var(--teal); font-weight:600; padding:6px 0; }
+.range-filters[open] { flex-basis:100%; }
+.range-filters > div { display:flex; flex-wrap:wrap; gap:8px; }
+.filter-field input[type=date] { width:auto; padding:6px; font-size:13px; }
+@media(max-width:1250px){.register-metrics{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:820px){
+ .workspace>.sidebar { display:none; }
+ .mobile-bar { display:flex; align-items:center; justify-content:space-between; padding:10px 16px; }
+ .nav-drawer .nav-label { display:block; }
+ .nav-drawer .nav-item { width:100%; }
+}
+@media(max-width:640px){.register-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.register-metrics .metric{padding:9px 12px}.metric strong{font-size:25px}.filters{align-items:end}.search-field{width:100%}.search-field input{width:100%}}
