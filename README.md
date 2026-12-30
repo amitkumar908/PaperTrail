@@ -2,6 +2,10 @@
 
 At 9 am, a document-processing lead has forty open orders and time to work on ten. PaperTrail gives the lead an ordered worklist, gives staff a record of each stage change, and lets a customer check one order using its reference and email. The included snapshot has twelve orders.
 
+[Open the live demo](https://papertrail-amitkumar908.racingpersimmon256.chatgpt.site) · [Today’s 10](https://papertrail-amitkumar908.racingpersimmon256.chatgpt.site/morning) · [Customer tracking](https://papertrail-amitkumar908.racingpersimmon256.chatgpt.site/track)
+
+**Try the demo.** Open Today’s 10 and compare PT-1011’s requested date with PT-1006’s service deadline. In the register, select **On hold** and **Late** to find PT-1009. On the customer page, enter **PT-1003** and **mei.tanaka@example.com**. All data is synthetic. Visitors can browse without signing in. Saving a change requires a private demo editor key. Local practice clones support the full editing workflow without a key.
+
 ## Features
 
 - **Operations dashboard.** Search by customer or reference, combine stage and urgency filters, and open a case directly from the register or morning queue.
@@ -12,7 +16,7 @@ At 9 am, a document-processing lead has forty open orders and time to work on te
 
 ## Technology stack
 
-Next.js App Router serves the React interface and HTTP handlers in one Node.js application. Strict TypeScript shares stage and service definitions across both sides. Prisma provides typed queries and migrations. SQLite keeps the local demo persistent and easy to run. Vitest and React Testing Library cover the domain rules, handlers and UI.
+The local application uses Next.js App Router for React pages and HTTP handlers, strict TypeScript for shared rules, and Prisma with SQLite for persistence. The public demo serves the same Next.js-built pages on a Cloudflare Worker through ChatGPT Sites. Its API uses Cloudflare D1, a persistent SQLite database bound to the Worker. Vitest and React Testing Library cover both the domain behavior and the interface.
 
 ## Getting started
 
@@ -28,7 +32,7 @@ Install generates Prisma Client. Startup creates the SQLite file if needed, appl
 
 ## Architecture
 
-The staff pages fetch same-origin route handlers under `/api/orders`. Handlers read SQLite and derive deadlines, counts, duplicate warnings and priorities from the stored rows. At this workload, computing them on read keeps the rules in one place and avoids stale flags. Customer tracking has a separate handler at `/api/track`. See the [implementation plan and verification record](implementation.md).
+The staff pages fetch same-origin handlers under `/api/orders`. Both the local Prisma handlers and the hosted D1 adapter use the same calendar, priority policy, state machine and customer projection. Counts and rankings are derived on read. Customer tracking has a separate handler at `/api/track`. The hosted build packages the React pages and a server-side API, with schema migrations applied to D1 and an idempotent seed import. The development database stays on the developer’s machine. [Implementation plan](implementation.md) · [Hosted API](hosting/worker.ts)
 
 ## Business rules and assumptions
 
@@ -54,9 +58,11 @@ Customer lookup matches both normalized inputs and constructs a six-field respon
 
 ## Testing
 
-**52 automated tests** cover weekday boundaries, workflow transitions, priority ties, API behavior and component interactions. Handler integration tests use a migrated temporary SQLite database to exercise concurrent writes, rollback and the public response contract. A separate production Chrome regression checks the timing of a real double-click, then inspects the persisted stage, version and events. [Test suite](tests) · [Browser regression](scripts/verify-double-click.mjs)
+**56 automated tests** cover weekday boundaries, workflow transitions, priority ties, API behavior and component interactions. Local handler tests use temporary SQLite; four hosted-adapter tests exercise the production SQL, authorization, same-version contention and rollback. A separate production Chrome regression checks a real double-click against the local app and inspects the persisted stage, version and events. [Test suite](tests) · [Browser regression](scripts/verify-double-click.mjs)
 
 To trace the Prisma workflow in a practice clone, open PT-1002, enter a staff name and hold it for `Confirm the scan`. Close and reopen the detail, enter the name again and resume. The current order returns to Documents checked at version 2. Both events retain the reason. [Schema](prisma/schema.prisma) · [Initial migration](prisma/migrations/20270101000000_initial/migration.sql)
+
+On the live demo, PT-1002 already shows this hold/resume sequence from deployment verification. Both events survived a new Worker release. Desktop and mobile-sized Chrome checks covered all three pages, the initial ranking, search and filters, the customer response and rejection of an unauthorized write.
 
 ## Learning something new
 
@@ -68,7 +74,7 @@ Codex assisted with planning, implementation, tests, documentation and review. T
 
 ## Limitations and future improvements
 
-Staff routes assume a trusted local machine; typed names provide attribution. A shared deployment would need authenticated staff, authorization and a shared database for multiple servers. Cross-tab notifications work within the same browser storage partition. Other devices refresh on return or reload. Staff still review duplicates manually. Browser verification covered Windows Chrome and emulated touch; physical devices and screen readers would be useful next checks.
+Local staff routes assume a trusted machine. In the public synthetic demo, an editor key gates every mutation on the server. Both the conditional row update and the event insert are in one D1 transaction batch. A typed name is attribution; production staff would need individual accounts and authorization. The public demo has one shared dataset, so approved edits are visible to other visitors and persist across deployments. Same-browser tabs receive change notifications; other devices refresh on return or reload. Staff review duplicates manually. Browser verification covered desktop Chrome and mobile-sized/emulated touch views. Physical devices and screen readers remain areas for further testing.
 
 ## Time spent
 
