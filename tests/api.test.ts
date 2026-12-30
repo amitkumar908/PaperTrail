@@ -1,0 +1,138 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { PrismaClient } from "@prisma/client";
+import { importOrders } from "../lib/import-orders";
+import { order } from "./fixture";
+import seed from "../orders.json";
+import { GET as list } from "../app/api/orders/route";
+import { GET as detail } from "../app/api/orders/[reference]/route";
+import { POST as action } from "../app/api/orders/[reference]/actions/route";
+import { POST as track } from "../app/api/track/route";
+
+// Replace the server client before any handler imports it. Only the temp client is constructed.
+vi.mock("../lib/db", () => ({ get db() { return testDb; } }));
+const dir = mkdtempSync(join(tmpdir(), "papertrail-tests-"));
+const file = join(dir, "test.db");
+const testDb = new PrismaClient({datasourceUrl: "file:" + file.replaceAll("\\", "/")});
+const base = "http://localhost/api/";
+const json = (body: unknown) => new Request(base, {
+  method: "POST", headers: {"content-type": "application/json"}, body: JSON.stringify(body),
+});
+const context = (reference: string) => ({params: Promise.resolve({reference})});
+const submit = (reference: string, body: unknown) => action(json(body), context(reference));
+const advance = {action: "advance", expectedVersion: 0, actor: "  Demo Reviewer  "};
+
+beforeAll(() => {
+  vi.stubEnv("BUSINESS_DATE", "2027-01-11");
+  const sql = new DatabaseSync(file);
+  try { sql.exec(readFileSync("prisma/migrations/20270101000000_initial/migration.sql", "utf8")); }
+  finally { sql.close(); }
+});
+beforeEach(async () => {
+  await testDb.orderEvent.deleteMany();
+  await testDb.order.deleteMany();
+  await importOrders(testDb, seed);
+});
+afterAll(async () => {
+  vi.unstubAllEnvs();
+  await testDb.$disconnect();
+  rmSync(dir, {recursive: true, force: true});
+});
+
+describe("internal order handlers", () => {
+  it("combines filters while keeping global counts and independent duplicate references", async () => {
+    const data = await (await list(new Request(base + "orders?stage=ON_HOLD&urgency=Late"))).json();
+    expect(data.orders.map((r: {reference:string}) => r.reference)).toEqual(["PT-1009"]);
+    expect(data.counts).toEqual({total:12, open:11, late:4, atRisk:4, onTrack:3, delivered:1});
+    for (const [ref, peer] of [["PT-1007","PT-1008"], ["PT-1008","PT-1007"]]) {
+      const result = await (await detail(new Request(base), context(ref))).json();
+      expect(result.order.related).toEqual([peer]);
+      expect(result.history).toEqual([]);
+    }
+    await submit("PT-1007", advance);
+    expect((await testDb.order.findUniqueOrThrow({where:{reference:"PT-1008"}})).version).toBe(0);
+    for (const q of ["stage=WRONG", "stage=", "urgency=Soon", "stage=ISSUED&stage=RECEIVED", "other=1"]) {
+      expect((await list(new Request(base + "orders?" + q))).status).toBe(400);
+    }
+  });
+  it("rejects bad inputs at the HTTP boundary with no writes", async () => {
+    const bad = [null, [], {}, {...advance, actor:" "}, {...advance, actor:"x".repeat(81)},
+      {...advance, expectedVersion:-1}, {...advance, expectedVersion:"0"}, {...advance, expectedVersion:0.2},
+      {...advance, stage:"DELIVERED"}, {...advance, stage:"RECEIVED"}, {...advance, action:"rewind"},
+      {...advance, reason:"extra"}, {...advance, action:"hold", reason:" "},
+      {...advance, action:"hold", reason:"x".repeat(501)}];
+    for (const body of bad) expect((await submit("PT-1001", body)).status).toBe(400);
+    expect((await action(new Request(base,{method:"POST",headers:{"content-type":"application/json"},body:"{"}),context("PT-1001"))).status).toBe(400);
+    expect((await action(new Request(base,{method:"POST", body:"{}"}),context("PT-1001"))).status).toBe(415);
+    expect((await submit("PT-9999", advance)).status).toBe(404);
+    expect((await detail(new Request(base), context("PT-9999"))).status).toBe(404);
+    expect((await testDb.order.findUniqueOrThrow({where:{reference:"PT-1001"}})).version).toBe(0);
+    expect(await testDb.orderEvent.count()).toBe(0);
+  });
+  it("rejects actions inconsistent with the persisted state", async () => {
+    for (const ref of ["PT-1005", "PT-1009"]) {
+      expect((await submit(ref, advance)).status).toBe(409);
+      expect((await submit(ref, {...advance, action:"hold", reason:"Review"})).status).toBe(409);
+    }
+    expect((await submit("PT-1003", {...advance, action:"resume"})).status).toBe(409);
+    await testDb.order.update({where:{reference:"PT-1004"}, data:{heldFrom:null}});
+    expect((await submit("PT-1004", {...advance, action:"resume"})).status).toBe(409);
+    expect(await testDb.orderEvent.count()).toBe(0);
+  });
+  it("restores held stage, preserves trimmed hold details in history and survives import", async () => {
+    expect((await submit("PT-1002", {...advance, action:"hold", reason:"  Waiting on scan "})).status).toBe(200);
+    expect((await submit("PT-1002", {...advance, action:"resume", expectedVersion:1})).status).toBe(200);
+    await importOrders(testDb, seed);
+    const data = await (await detail(new Request(base),context(" pt-1002 "))).json();
+    expect(data.order).toMatchObject({stage:"DOCS_CHECKED", version:2, stageSince:"2027-01-11", holdReason:null, heldFrom:null});
+    expect(data.history).toHaveLength(2);
+    expect(data.history[0]).toMatchObject({oldStage:"DOCS_CHECKED", newStage:"ON_HOLD", actor:"Demo Reviewer", holdReason:"Waiting on scan"});
+    expect(data.history[1]).toMatchObject({action:"resume", heldFrom:"DOCS_CHECKED", holdReason:"Waiting on scan"});
+    expect(data.history[0].timestamp).toMatch(/Z$/);
+    expect(await testDb.order.count()).toBe(12);
+    expect((await submit("PT-1009", {...advance, action:"resume"})).status).toBe(200);
+    expect(await testDb.orderEvent.findFirst({where:{orderReference:"PT-1009"}})).toMatchObject({newStage:"DOCS_CHECKED", holdReason:null});
+  });
+  it("commits one of two concurrent clicks and rejects a stale retry", async () => {
+    const results = await Promise.all([submit("PT-1002", advance), submit("PT-1002", advance)]);
+    expect(results.map(r => r.status).sort()).toEqual([200,409]);
+    expect((await submit("PT-1002", advance)).status).toBe(409);
+    expect(await testDb.orderEvent.count()).toBe(1);
+    expect(await testDb.order.findUnique({where:{reference:"PT-1002"}})).toMatchObject({stage:"SUBMITTED", version:1});
+  });
+  it("rolls back the order update when the event insert fails", async () => {
+    await testDb.$executeRawUnsafe("CREATE TRIGGER fail_event BEFORE INSERT ON OrderEvent BEGIN SELECT RAISE(ABORT, 'test fault'); END");
+    try {
+      const response = await submit("PT-1002", advance);
+      expect(response.status).toBe(500);
+      expect(await response.json()).toEqual({error:"The request could not be completed."});
+      expect(await testDb.order.findUnique({where:{reference:"PT-1002"}})).toMatchObject({stage:"DOCS_CHECKED",version:0});
+      expect(await testDb.orderEvent.count()).toBe(0);
+    } finally { await testDb.$executeRawUnsafe("DROP TRIGGER fail_event"); }
+  });
+  it("imports validated day strings atomically", async () => {
+    await expect(importOrders(testDb, [order({reference:"NEW-01"}), order({neededBy:"2027-02-30"})])).rejects.toThrow();
+    expect(await testDb.order.count()).toBe(12);
+  });
+});
+
+describe("customer lookup boundary", () => {
+  it("normalizes both values and returns precisely the allowlisted keys", async () => {
+    const response = await track(json({reference:" pt-1003 ",email:" Mei.Tanaka@example.com "}));
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(await response.json()).toEqual({reference:"PT-1003", service:"Fingerprint",
+      progress:"Order received", nextStep:"Your documents are awaiting review.", estimatedDue:"2027-01-12", status:"At risk"});
+  });
+  it("gives identical misses for an unknown reference and another customer's valid email", async () => {
+    const a = await track(json({reference:"PT-0000", email:seed[0].email}));
+    const b = await track(json({reference:"PT-1002", email:seed[0].email}));
+    expect([a.status,b.status]).toEqual([404,404]);
+    expect(await a.text()).toBe(await b.text());
+    expect((await track(json({...seed[0]}))).status).toBe(400);
+    expect((await track(json({reference:"x",email:" "}))).status).toBe(400);
+  });
+});

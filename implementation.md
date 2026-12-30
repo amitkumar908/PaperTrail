@@ -54,7 +54,7 @@ Staff open Today's 10 or All orders, select a reference, review warnings and his
 
 - [x] **1 · Plan** — inspect root, tooling, brief and identity. Commit the plan before scaffolding.
 - [x] **2 · Domain** — table-test service calendars, all seed estimates, risk boundaries, Friday/weekend/year changes, changed clock, every allowed transition and invalid moves.
-- [ ] **3 · Persistence and API** — migrate disposable SQLite and test real handlers with malformed bodies, hold/resume, version collisions, event rollback, reseeding after edits, duplicate preservation, safe tracking keys and combined filters.
+- [x] **3 · Persistence and API** — migrate disposable SQLite and test real handlers with malformed bodies, hold/resume, version collisions, event rollback, reseeding after edits, duplicate preservation, safe tracking keys and combined filters.
 - [ ] **4 · Operations** — build staff list, totals, filters and detail actions. Exercise empty/error/loading states, refresh and history. Run focused tests.
 - [ ] **5 · Tracking** — build separate customer form, plain-language status and safe next steps. Verify result clearing and privacy.
 - [ ] **6 · Morning queue** — rank, explain and act from live global list. Test seed order, ties, 40 orders, short lists, delivery and replacement by eleventh case.
@@ -67,3 +67,5 @@ Use separate temporary databases and deterministic fixture builders. The baselin
 Estimated 5 h 40 min: plan 25 min, domain 45, database/API 75, operations 60, tracking 30, queue 35, verification and README 50, recording 20. If time is tight, cut decorative styling and optional view conveniences first. Retain integrity, privacy, executable checks and the recording walkthrough. Actual agent time and candidate input will be recorded separately at handoff.
 
 Domain milestone — 20 Vitest cases passed and strict type checking passed on Node 22.14. The raw JSON was extracted directly from the supplied fence.
+
+Persistence milestone — 29 tests passed, including simultaneous requests and rollback on a forced audit failure. Type checking passed. First-run migrate deploy failed on a missing SQLite file on Windows. Creating it in append mode before migration fixed setup without truncating an existing file.

@@ -6,6 +6,10 @@
     "node": ">=22.14.0"
   },
   "scripts": {
+    "postinstall": "prisma generate",
+    "setup": "node scripts/prepare-db.mjs && prisma migrate deploy && tsx scripts/seed.ts",
+    "predev": "npm run setup",
+    "prestart": "npm run setup",
     "dev": "next dev --hostname 127.0.0.1",
     "build": "next build",
     "start": "next start --hostname 127.0.0.1",
