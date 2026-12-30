@@ -32,7 +32,7 @@ export function OrderTable({
           {rows.map((row) => (
             <tr key={row.reference}>
               <td data-label="Reference">
-                <button className="ref-link" onClick={() => open(row.reference)}>
+                <button id={"open-" + row.reference} className="ref-link" onClick={() => open(row.reference)}>
                   {row.reference}
                   <ChevronRight size={13} />
                 </button>

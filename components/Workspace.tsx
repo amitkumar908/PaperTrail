@@ -44,6 +44,14 @@ export function Workspace({ morning = false }: { morning?: boolean }) {
   );
   const data = result?.data;
   const refresh = () => setRevision((r) => r + 1);
+  function closeDetails() {
+    setReference(null);
+    // A refresh may replace the original button or remove a delivered case from the queue.
+    requestAnimationFrame(() => {
+      const opener = document.getElementById("open-" + reference);
+      (opener ?? document.getElementById("workspace-title"))?.focus();
+    });
+  }
   const feedback = !result ? (
     <p className="empty" role="status">
       Loading orders…
@@ -100,7 +108,7 @@ export function Workspace({ morning = false }: { morning?: boolean }) {
         </header>
         <div className="content">
           <div className="page-heading">
-            <h1>{morning ? "Today’s 10" : "Order register"}</h1>
+            <h1 id="workspace-title" tabIndex={-1}>{morning ? "Today’s 10" : "Order register"}</h1>
             <p>
               {morning
                 ? "The next ten open orders to work, in priority order."
@@ -199,7 +207,7 @@ export function Workspace({ morning = false }: { morning?: boolean }) {
           reference={reference}
           revision={revision}
           refresh={refresh}
-          onClose={() => setReference(null)}
+          onClose={closeDetails}
         />
       )}
     </div>

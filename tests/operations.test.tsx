@@ -63,4 +63,8 @@ it("requires attribution, reports a stale action and reloads the actual details"
     expect(fetcher.mock.calls.filter(([url]) => url.endsWith("TEST-01"))).toHaveLength(2),
   );
   await screen.findByRole("button", { name: "Mark as documents checked" });
+  fireEvent.click(screen.getByRole("button", { name: "Close details" }));
+  await waitFor(() => {
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "TEST-01" }));
+  });
 });

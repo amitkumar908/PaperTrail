@@ -32,7 +32,7 @@ export function MorningList({
             </span>
             <div className="rank-content">
               <div className="rank-top">
-                <button className="ref-link" onClick={() => open(row.reference)}>
+                <button id={"open-" + row.reference} className="ref-link" onClick={() => open(row.reference)}>
                   {row.reference}
                   <ArrowRight size={14} />
                 </button>

@@ -9,13 +9,12 @@ Build a local Next.js App Router application in this root, using strict TypeScri
 ## Request flow and files
 
 ```text
-Operations browser -> /api/orders -> internal projection, counts, filters or global queue
-                   -> /api/orders/[reference] -> detail and ordered events
-                   -> /api/orders/[reference]/actions -> validate -> transition
-Customer browser   -> POST /api/track -> match both inputs -> public projection
-                              |                                |
-                       Prisma + SQLite                 pure domain functions
-                 orders + append-only events           receive business date
+Staff list / queue -> GET orders -> Prisma reads SQLite -> derive urgency and rank -> staff UI
+Staff detail -> GET reference -> SQLite snapshot of orders and indexed events -> detail dialog
+Staff action -> POST actions -> validate -> Prisma transaction [read, transition, update, append]
+                                        -> return reference/version -> reload detail and list
+Customer form -> POST track -> validate -> Prisma matches both values -> safe projection -> form
+Server BUSINESS_DATE --------------------> calendar, ranking inputs and transition stageSince
 ```
 
 - `app/` holds page entry points, CSS and route handlers. `components/` holds the interactive staff workspace, detail and customer lookup.
@@ -48,6 +47,8 @@ For each open order choose the earliest service deadline, requested date or (whi
 
 Reject invalid JSON/shape, extra keys, invalid filters, blank or oversized text, bad version and destination overrides (400). Unknown internal order or failed lookup returns 404, with one message for both lookup misses. Illegal workflow and stale writes return 409. Unexpected failures return a generic 500. Use no-store responses. Avoid body logs. Only change state on POST. Staff type an actor for attribution. Internal routes assume a trusted local machine. Keep customer code and payload independent of the staff list.
 
+Implemented response envelopes use HTTP 200 on success and `{error}` on failure. POST requires application/json (415 otherwise). Text limits are 80 characters for actor, 500 for reason, 64 for lookup reference and 254 for email. The list returns `{businessDate, counts, scope, orders}`, with `triggerDate`, `reason` and `nextAction` added to ranked rows. Detail returns `{businessDate, order, history}`. Actions return `{reference, version}`. Tracking returns exactly `{reference, service, progress, nextStep, estimatedDue, status}`.
+
 Staff open Today's 10 or All orders, select a reference, review warnings and history, type a name and apply the named next step, hold or resume. Disable pending controls and handle empty, loading, error and stale views. Global counts and queue ignore list filters. Customers enter two fields and see an estimate, progress and next step. Clear stale results immediately on edits or failed lookup. Use native labeled controls, visible keyboard focus, readable narrow layouts and text status badges.
 
 ## Milestones and requirement-to-test checklist
@@ -77,3 +78,5 @@ Tracking milestone — 35 tests, type checking and lint passed. UI tests cover h
 Queue milestone — 39 tests, type checking and lint passed. The initial ten match the acceptance order. A delivery promotes PT-1006, duplicate rows retain both references and the 40-order fixture returns exactly ten.
 
 Review checkpoint — The first clean npm install reported eight dependency advisories. The revised lockfile uses Next 16.5.3, Vitest 5.1.2, jsdom 29.1.1 and Vite 7.3.8. Installation reported zero advisories. The updated suite (39 tests), lint and production build passed. An initial browser check exposed an ambiguous filter label. The controls now use explicit label associations. The order table has a separate presentation component.
+
+Keyboard review — Chrome exposed lost focus when the detail dialog unmounted. Closing now returns focus to the reference button or the workspace heading if the row has left the list. A component assertion and a real Enter/Escape check cover the fix. Startup also suppresses Next's generated agent instruction files.
