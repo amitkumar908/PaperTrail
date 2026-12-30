@@ -1,3 +1,4 @@
+import { previewDate, shiftDay } from "../lib/calendar";
 import { describe, expect, it, vi } from "vitest";
 import {
   activeStages,
@@ -117,4 +118,12 @@ describe("workflow", () => {
     expect(() => transition(order(), input("resume"))).toThrow();
     expect(() => transition(order(), { ...input("hold"), reason: "  " })).toThrow();
   });
+});
+
+it("bounds staff preview and steps through leap days and year boundaries in UTC", () => {
+  expect(previewDate(null, "2027-01-11")).toBe("2027-01-11");
+  expect(() => previewDate("2027-01-10", "2027-01-11")).toThrow();
+  expect(() => previewDate("2027-02-29", "2027-01-11")).toThrow();
+  expect(shiftDay("2028-02-28", 1)).toBe("2028-02-29");
+  expect(shiftDay("2027-01-01", -1)).toBe("2026-12-31");
 });

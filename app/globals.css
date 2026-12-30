@@ -182,3 +182,9 @@ input, textarea { padding: 10px 12px; width: 100%; font-size: 15px; }
   .content { padding-inline: 14px; }
   .detail { padding: 18px; }
 }
+
+.calendar-control, .calendar-control label, .preview-banner { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.calendar-control input { width:auto; padding:6px; font-size:13px; }
+.calendar-control span { color:var(--muted); }
+.preview-banner { justify-content:space-between; background:#e5f1ec; padding:10px 14px; border:1px solid #accbbc; border-radius:6px; margin-bottom:16px; }
+@media(max-width:640px){.topbar{flex-wrap:wrap}.calendar-control span{width:100%}}

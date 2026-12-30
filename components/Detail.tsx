@@ -11,7 +11,7 @@ import {
   type ActionInput,
   type Stage,
 } from "@/lib/domain";
-import { displayDay } from "@/lib/calendar";
+import { displayDay, deadlineLabel, urgency } from "@/lib/calendar";
 import { ACTOR_LIMIT, REASON_LIMIT } from "@/lib/validation";
 import type { StaffOrder } from "@/lib/orders";
 import { ApiError, postJson, useResource } from "./client";
@@ -34,12 +34,14 @@ interface Details {
 }
 
 export function Detail({
+  preview,
   reference,
   revision,
   refresh,
   onSaved,
   onClose,
 }: {
+  preview?: string;
   reference: string;
   revision: number;
   refresh: () => void;
@@ -69,12 +71,13 @@ export function Detail({
   useEffect(() => {
     if (receipt) receiptElement.current?.focus({ preventScroll: true });
   }, [receipt]);
-  const order = result?.data?.order;
+  const record = result?.data?.order;
+  const order = record && preview ? { ...record, urgency: urgency(record.stage, record.due, preview), timing: deadlineLabel(record.stage, record.due, preview) } : record;
   const changedDuringEdit = draftVersion !== null && order && draftVersion !== order.version;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!order || submissionLocked.current || stale || changedDuringEdit || result?.error) return;
+    if (preview || !order || submissionLocked.current || stale || changedDuringEdit || result?.error) return;
     const action: ActionInput["action"] =
       order.stage === "ON_HOLD" ? "resume" : holding ? "hold" : "advance";
     const input = {
@@ -185,7 +188,8 @@ export function Detail({
               )}
             </div>
           )}
-          {!receipt && order.stage !== "DELIVERED" && (
+          {preview && <p className="notice">Read-only date preview</p>}
+          {!preview && !receipt && order.stage !== "DELIVERED" && (
             <form className="action-form" onSubmit={submit}>
               <h3>Update order</h3>
               {result.data?.requiresEditorKey && <p>Demo changes require an editor key.</p>}

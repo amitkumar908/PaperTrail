@@ -188,3 +188,15 @@ For the pending scenario, repeat in a fresh practice clone and run `node scripts
 In a restarted production process, Chrome and SQLite still showed PT-1006 at Issued, v1, with one event. A deliberate Enter activation then delivered it at v2. The register showed nine open and three delivered. From the queue, repeated touch taps on PT-1003 advanced Received to Documents checked once. A second tab retained its actor and hold-reason draft and required review. A stale v0 POST returned 409. An injected 503 left the order at v1 and permitted a successful hold retry. Double-clicks and additional clicks at the same coordinates produced one hold and one deliberate resume in separate edits. Repeated Space activation advanced Documents checked to Submitted once. A peer's update refreshed the stage in the first tab without reopening its saved form. Combined search/stage filtering and the PT-1007/PT-1008 duplicate warning also passed.
 
 **Scope and readiness.** The SHA-256 hashes of the original development database, seed JSON and independent final review matched their pre-test values. The F1 technical blocker is resolved. Verification covered Windows Chrome, including emulated touch. Physical touch devices, other browser engines and screen readers were outside this run. The extra reopen/name entry is the deliberate cost of a second transition. The candidate's personal README entries, recording and evaluator-accessible links remain pending.
+
+## Phase 6 implementation checklist
+
+Baseline is 56 passing tests. All verification uses disposable databases. Ship locally for interface review.
+
+- [x] 1. Calendar preview uses a tab-local read date for staff projections and locks all mutation controls.
+- [ ] 2. Create orders through strict validation, a retry key, database-enforced unique reference and atomic creation history.
+- [ ] 3. Add versioned customer corrections and reversible archive with imported-record protection. Archived cases leave lookup, register and queue.
+- [ ] 4. Complete interactive global metrics, combined register filters, deterministic sorts and responsive navigation.
+- [ ] 5. Enrich detail, queue and tracking with shared progress and date context.
+- [ ] 6. Exercise acceptance scenarios, retries, concurrent writes, accessibility, viewport sizes and persistence.
+- [ ] 7. Document operator walkthrough, contracts and verified clean installation/build results.

@@ -1,4 +1,4 @@
-import { serviceDays, type Order, type Urgency } from "./domain";
+import { RequestError, serviceDays, type Order, type Urgency } from "./domain";
 
 export const RISK_WINDOW_DAYS = 2;
 
@@ -55,4 +55,18 @@ export function deadlineLabel(stage: Order["stage"], due: string, today: string)
   }
   if (due < today && !count) return "Past due since " + displayDay(due);
   return `${count} working day${count === 1 ? "" : "s"} ${due < today ? "overdue" : "remaining"}`;
+}
+
+export function shiftDay(value: string, offset: number) {
+  const date = new Date(calendarDay(value) + "T00:00:00Z");
+  date.setUTCDate(date.getUTCDate() + offset);
+  return date.toISOString().slice(0, 10);
+}
+
+export function previewDate(value: string | null, base: string) {
+  if (!value) return base;
+  try {
+    if (value >= base && calendarDay(value)) return value;
+  } catch { /* Return the same validation message for malformed dates. */ }
+  throw new RequestError(400, "Choose the business date or a valid future calendar date.");
 }

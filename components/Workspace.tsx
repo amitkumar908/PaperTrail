@@ -4,7 +4,7 @@ import Link from "next/link";
 import {
   Activity,
   ArrowUpRight,
-  CalendarDays,
+
   CheckCircle2,
   Clock3,
   FolderOpen,
@@ -18,6 +18,7 @@ import {
 import { stageLabel, stages, urgencies } from "@/lib/domain";
 import { displayDay } from "@/lib/calendar";
 import { totals, type StaffOrder } from "@/lib/orders";
+import { BusinessDate, usePreview } from "./BusinessDate";
 import { Brand } from "./Brand";
 import { OrderTable } from "./OrderTable";
 import { Detail } from "./Detail";
@@ -37,11 +38,14 @@ export function Workspace({ morning = false }: { morning?: boolean }) {
   const [search, setSearch] = useState("");
   const [reference, setReference] = useState<string | null>(null);
   const { revision, refresh, changed } = useOrderSync();
+  const preview = usePreview();
   const query = new URLSearchParams();
   if (stage) query.set("stage", stage);
   if (urgency) query.set("urgency", urgency);
+  if (morning) query.set("scope", "queue");
+  if (preview.date) query.set("asOf", preview.date);
   const result = useResource<ListData>(
-    "/api/orders?" + (morning ? "scope=queue" : query),
+    "/api/orders?" + query,
     revision,
   );
   const data = result?.data;
@@ -115,12 +119,10 @@ export function Workspace({ morning = false }: { morning?: boolean }) {
             <span className="work-dot" />
             Internal operations
           </span>
-          <span className="date">
-            <CalendarDays size={15} />
-            {data ? displayDay(data.businessDate, true) : "Business date"}{" "}
-          </span>
+          {data && <BusinessDate base={data.businessDate} date={preview.date} select={preview.select} />}
         </header>
         <div className="content">
+          {preview.date && <div className="preview-banner" role="status">Previewing deadlines as of {displayDay(preview.date, true)}. Read-only. <button className="secondary" onClick={() => preview.select("")}>Exit preview</button></div>}
           <div className="page-heading">
             <h1 id="workspace-title" tabIndex={-1}>
               {morning ? "Today’s 10" : "Order register"}
@@ -195,7 +197,7 @@ export function Workspace({ morning = false }: { morning?: boolean }) {
           </div>
           {morning ? (
             <MorningList
-              businessDate={data?.businessDate}
+              businessDate={preview.date || data?.businessDate}
               rows={data?.scope === "queue" ? data.orders : undefined}
               open={setReference}
             >
@@ -296,6 +298,7 @@ export function Workspace({ morning = false }: { morning?: boolean }) {
       </main>
       {reference && (
         <Detail
+          preview={preview.date}
           key={reference}
           reference={reference}
           revision={revision}
