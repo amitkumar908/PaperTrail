@@ -229,3 +229,7 @@ To repeat browser acceptance, use the disposable-clone procedure above and run `
 - [x] Verify isolated counts and actions on SQLite and the hosted adapter, then open the updated local interface.
 
 All 82 tests, strict TypeScript, lint and both production builds passed. Chrome verified a zero-order practice register, twelve Demo cases, PT-1009 details, Demo’s ranked queue, customer lookup, the return link, mobile navigation and direct reload.
+
+## Published release
+
+The release passed 82 tests, TypeScript, ESLint, the Next.js production build and the hosted Worker build. Sites version 3 updates the existing public Worker and D1 database. Hosted Chrome verified the eight workspace pages, queue, date preview, customer tracking and editor-only changes. A synthetic practice order completed creation, correction, archive and restore. A separate browser session retrieved the persisted history before the verification order was archived again. All twelve imported cases remain in Demo. [Live assignment workspace](https://papertrail-amitkumar908.racingpersimmon256.chatgpt.site/demo)

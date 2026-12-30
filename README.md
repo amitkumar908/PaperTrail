@@ -2,11 +2,9 @@
 
 At 9 am, a document-processing lead has forty open orders and time to work on ten. PaperTrail gives the lead an ordered worklist, gives staff a record of each stage change, and lets a customer check one order using its reference and email. The included snapshot has twelve orders.
 
-[Open the live demo](https://papertrail-amitkumar908.racingpersimmon256.chatgpt.site) · [Today’s 10](https://papertrail-amitkumar908.racingpersimmon256.chatgpt.site/morning) · [Customer tracking](https://papertrail-amitkumar908.racingpersimmon256.chatgpt.site/track)
+[Live application](https://papertrail-amitkumar908.racingpersimmon256.chatgpt.site) · [Assignment demo](https://papertrail-amitkumar908.racingpersimmon256.chatgpt.site/demo) · [Today’s 10](https://papertrail-amitkumar908.racingpersimmon256.chatgpt.site/demo/morning) · [Customer tracking](https://papertrail-amitkumar908.racingpersimmon256.chatgpt.site/demo/track)
 
-**Publication status.** The links above open the previously published version. Use the local setup below to review Phase 6.
-
-**Try the published demo.** Open Today’s 10 and compare PT-1011’s requested date with PT-1006’s service deadline. In the register, select **On hold** and **Late** to find PT-1009. On the customer page, enter **PT-1003** and **mei.tanaka@example.com**. All data is synthetic. Visitors can browse without signing in. Saving a change requires a private demo editor key. Local practice clones support the full editing workflow without a key.
+**Try the demo.** The application opens in the regular workspace. Choose **Demo** in the sidebar to see the twelve assignment orders. Open **Today’s 10** to see why PT-1009 ranks first. In **Customer tracking** within Demo, use **PT-1003** and **mei.tanaka@example.com**. Visitors can browse, filter, preview future dates and track synthetic orders. Staff writes on the public site require a private editor key. The local setup supports the full workflow without a key.
 
 ## Features
 
@@ -85,7 +83,7 @@ Additive migrations preserve legacy orders and events. The workspace migration p
 
 To trace the Prisma workflow in a practice clone, open PT-1002, enter a staff name and hold it for `Confirm the scan`. Close and reopen the detail, enter the name again and resume. The current order returns to Documents checked at version 2. Both events retain the reason. [Schema](prisma/schema.prisma) · [Initial migration](prisma/migrations/20270101000000_initial/migration.sql)
 
-On the live demo, PT-1002 already shows this hold/resume sequence from deployment verification. Both events survived a new Worker release. Desktop and mobile-sized Chrome checks covered all three pages, the initial ranking, search and filters, the customer response and rejection of an unauthorized write.
+Production verification covered all eight workspace pages, the ranked queue, January 14 preview and reset, and sample customer lookup. In the regular workspace, Chrome created a synthetic fingerprinting order, corrected its email, archived and restored it. A second browser session read back the four audit events and tracked the restored order using the corrected email. The verification order was then archived to leave the active register empty. Anonymous creation, workflow, management and seed requests returned HTTP 403. PT-1002 retained its earlier demonstration history after the update.
 
 ## Learning something new
 
@@ -97,7 +95,7 @@ Codex assisted with planning, implementation, tests, documentation and review. T
 
 ## Limitations and future improvements
 
-Local staff routes assume a trusted machine. In the public synthetic demo, an editor key gates every mutation on the server. Both the conditional row update and the event insert are in one D1 transaction batch. A typed name is attribution; production staff would need individual accounts and authorization. The public demo has one shared dataset, so approved edits are visible to other visitors and persist across deployments. Same-browser tabs receive change notifications; other devices refresh on return or reload. Staff review duplicates manually. Browser verification covered desktop Chrome and mobile-sized/emulated touch views. Physical devices and screen readers remain areas for further testing.
+Local staff routes assume a trusted machine. In the public synthetic demo, an editor key gates every mutation on the server. Both the conditional row update and the event insert are in one D1 transaction batch. A typed name is attribution; production staff would need individual accounts and authorization. The public demo has two workspaces in one persistent D1 database. Data in each workspace is shared with visitors, so use synthetic details for approved edits. Same-browser tabs receive change notifications; other devices refresh on return or reload. Staff review duplicates manually. Browser verification covered desktop Chrome and mobile-sized/emulated touch views. Physical devices and screen readers remain areas for further testing.
 
 ## Time spent
 

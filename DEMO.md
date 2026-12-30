@@ -17,9 +17,9 @@ Change `RISK_WINDOW_DAYS` in `lib/calendar.ts` from two to three in a practice c
 
 Record and narrate the walkthrough yourself. Add the repository and recording links when you submit.
 
-## Phase 6 local review
+## Walk through the released workspaces
 
-Start a fresh local copy using the three README commands. Start at **All orders** to show the empty practice register and add an order. Then click **Demo** to switch to the twelve assignment orders. Keep Demo and its **Today’s 10** open in separate tabs for the following walkthrough. The published links still show the previous release.
+Open the [live application](https://papertrail-amitkumar908.racingpersimmon256.chatgpt.site) or start a fresh local copy using the three README commands. On the public site, browsing and customer tracking are open to visitors. Use a local copy or the private editor key for the write steps. Start at **All orders** to show the empty practice register and add an order. Then click **Demo** to switch to the twelve assignment orders. Keep Demo and its **Today’s 10** open in separate tabs for the following walkthrough. [Assignment queue](https://papertrail-amitkumar908.racingpersimmon256.chatgpt.site/demo/morning) · [Track PT-1003](https://papertrail-amitkumar908.racingpersimmon256.chatgpt.site/demo/track)
 
 | Action | What to verify |
 | --- | --- |
