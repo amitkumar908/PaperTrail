@@ -115,6 +115,19 @@ input, textarea { padding: 10px 12px; width: 100%; font-size: 15px; }
 .history li { padding: 3px 0 12px 3px; }
 .history small { display: block; }
 .detail [role="status"]:not(:empty) { margin-top: 13px; font-size: 14px; }
+.tracking-bar { background: #15353b; color: white; display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 17px clamp(16px, 6vw, 90px); }
+.tracking-bar a { font-size: 13px; display: inline-flex; align-items: center; gap: 5px; text-decoration: none; }
+.tracking-main { max-width: 540px; padding: clamp(28px, 7vh, 78px) 16px 48px; margin: auto; }
+.tracking-symbol { display: inline-grid; place-items: center; color: var(--teal); background: #ddede4; width: 47px; height: 47px; border-radius: 12px; margin-bottom: 19px; }
+.tracking-heading p, .result-card > p { color: var(--muted); line-height: 1.6; margin-top: 10px; }
+.tracking-card { margin-top: 23px; padding: clamp(18px, 4vw, 28px); }
+.tracking-form { display: grid; gap: 18px; }
+.tracking-form .primary { min-height: 43px; }
+.lookup-error { margin-top: 15px; color: #993a2e; }
+.result-card { border-top: 3px solid var(--teal); }
+.result-top, .estimate { display: flex; gap: 12px; align-items: center; justify-content: space-between; font-size: 13px; color: var(--muted); }
+.result-card h2 { margin-top: 20px; }
+.estimate { padding-top: 15px; margin-top: 18px; border-top: 1px solid var(--line); flex-wrap: wrap; }
 @media (max-width: 1060px) {
   .workspace { grid-template-columns: 180px minmax(0,1fr); }
   .sidebar { padding-inline: 12px; }
