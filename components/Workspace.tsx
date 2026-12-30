@@ -34,6 +34,7 @@ type ListData = { businessDate: string; counts: ReturnType<typeof totals> } & (
 export function Workspace({ morning = false }: { morning?: boolean }) {
   const [stage, setStage] = useState("");
   const [urgency, setUrgency] = useState("");
+  const [search, setSearch] = useState("");
   const [reference, setReference] = useState<string | null>(null);
   const { revision, refresh, changed } = useOrderSync();
   const query = new URLSearchParams();
@@ -45,7 +46,12 @@ export function Workspace({ morning = false }: { morning?: boolean }) {
   );
   const data = result?.data;
   const counts = data?.scope === "queue" ? totals(data.orders) : data?.counts;
-  const filtered = Boolean(stage || urgency);
+  const term = search.trim().toLowerCase();
+  const filtered = Boolean(stage || urgency || term);
+  const matches = data?.orders.filter(row =>
+    row.reference.toLowerCase().includes(term) || row.customerName.toLowerCase().includes(term)
+  ) ?? [];
+  function resetFilters() { setStage(""); setUrgency(""); setSearch(""); }
   function closeDetails() {
     setReference(null);
     // A refresh may replace the original button or remove a delivered case from the queue.
@@ -123,15 +129,23 @@ export function Workspace({ morning = false }: { morning?: boolean }) {
               { title: morning ? "Late in queue" : "Late", value: counts?.late, icon: TriangleAlert, tone: "red" },
               { title: morning ? "At risk in queue" : "At risk", value: counts?.atRisk, icon: Clock3, tone: "amber" },
               { title: morning ? "On track in queue" : "On track", value: counts?.onTrack, icon: CheckCircle2, tone: "green" },
-            ].map((m) => (
-              <div key={m.title} className={"metric " + m.tone}>
-                <div className="metric-top">
+            ].map((m) => {
+              const content = <>
+                <span className="metric-top">
                   <span>{m.title}</span>
                   <m.icon size={17} />
-                </div>
+                </span>
                 <strong>{m.value ?? "—"}</strong>
-              </div>
-            ))}
+              </>;
+              if (morning) return <div key={m.title} className={"metric " + m.tone}>{content}</div>;
+              const open = m.title === "Open orders";
+              const active = open ? stage === "OPEN" && !urgency : !stage && urgency === m.title;
+              return <button key={m.title} className={"metric " + m.tone} aria-pressed={active}
+                aria-label={m.title} onClick={() => {
+                  setStage(open ? "OPEN" : "");
+                  setUrgency(open ? "" : m.title);
+                }}>{content}</button>;
+            })}
           </div>
           {morning ? (
             <MorningList
@@ -147,7 +161,7 @@ export function Workspace({ morning = false }: { morning?: boolean }) {
                   <h2>All orders</h2>
                   <p>
                     {data
-                      ? filtered ? `Showing ${data.orders.length} of ${data.counts.total} orders` : `${data.counts.total} total · ${data.counts.delivered} delivered`
+                      ? filtered ? `Showing ${matches.length} of ${data.counts.total} orders` : `${data.counts.total} total · ${data.counts.delivered} delivered`
                       : "Order list"}
                   </p>
                 </div>
@@ -155,10 +169,17 @@ export function Workspace({ morning = false }: { morning?: boolean }) {
               </div>
               <div className="filters">
                 <ListFilter size={17} aria-hidden="true" />
+                <div className="filter-field search-field">
+                  <label htmlFor="search">Search</label>
+                  <input id="search" type="search" value={search} placeholder="Reference or customer"
+                    onChange={e => setSearch(e.target.value)}/>
+                  {search && <button className="ref-link" aria-label="Clear search" onClick={() => setSearch("")}>Clear</button>}
+                </div>
                 <div className="filter-field">
                   <label htmlFor="stage">Stage</label>
                   <select id="stage" value={stage} onChange={(e) => setStage(e.target.value)}>
                     <option value="">All stages</option>
+                    <option value="OPEN">All open stages</option>
                     {stages.map((s) => (
                       <option key={s} value={s}>
                         {stageLabel[s]}
@@ -177,11 +198,8 @@ export function Workspace({ morning = false }: { morning?: boolean }) {
                 </div>
                 <button
                   className="reset"
-                  disabled={!stage && !urgency}
-                  onClick={() => {
-                    setStage("");
-                    setUrgency("");
-                  }}
+                  disabled={!stage && !urgency && !search}
+                  onClick={resetFilters}
                 >
                   <RotateCcw size={13} />
                   Reset
@@ -189,10 +207,12 @@ export function Workspace({ morning = false }: { morning?: boolean }) {
               </div>
               {feedback}
               {data &&
-                (data.orders.length ? (
-                  <OrderTable rows={data.orders} open={setReference} />
+                (matches.length ? (
+                  <OrderTable rows={matches} open={setReference} />
                 ) : (
-                  <p className="empty">No orders match these filters.</p>
+                  <div className="empty"><p>{filtered ? "No orders match these filters." : "There are no orders in the register."}</p>
+                    {filtered && <button className="secondary" onClick={resetFilters}>Clear all filters</button>}
+                  </div>
                 ))}
             </section>
           )}

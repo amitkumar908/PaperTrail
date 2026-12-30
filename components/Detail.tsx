@@ -5,11 +5,12 @@ import {
   isActive,
   nextStage,
   serviceLabel,
+  serviceDays,
   stageLabel,
   type ActionInput,
   type Stage,
 } from "@/lib/domain";
-import { displayDay } from "@/lib/calendar";
+import { deadlineLabel, displayDay } from "@/lib/calendar";
 import { ACTOR_LIMIT, REASON_LIMIT } from "@/lib/validation";
 import type { StaffOrder } from "@/lib/orders";
 import { ApiError, postJson, useResource } from "./client";
@@ -25,6 +26,7 @@ interface HistoryItem {
   holdReason: string | null;
 }
 interface Details {
+  businessDate: string;
   order: StaffOrder;
   history: HistoryItem[];
 }
@@ -125,9 +127,17 @@ export function Detail({
           </div>
           <dl className="facts">
             {[
+              ["Customer email", order.email],
               ["Received", displayDay(order.receivedOn, true)],
-              ["Service due", displayDay(order.due, true)],
               ["At stage since", displayDay(order.stageSince, true)],
+              ["Service target", serviceDays[order.service] + " working days"],
+            ].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+          </dl>
+          <h3>Deadlines</h3>
+          <dl className="facts">
+            {[
+              ["Service due", displayDay(order.due, true)],
+              ["Service timing", deadlineLabel(order.stage, order.due, result.data!.businessDate)],
               ["Requested by", order.neededBy ? displayDay(order.neededBy, true) : "Unspecified"],
             ].map(([label, value]) => (
               <div key={label}>

@@ -8,6 +8,41 @@ import { summarize, totals } from "../lib/orders";
 const rows = summarize([order()], "2027-01-11");
 const list = { orders: rows, counts: totals(rows), businessDate: "2027-01-11" };
 
+it("searches names and partial references, combines a card filter, and resets", async () => {
+  const all = summarize([
+    order({reference:"PT-1007", customerName:"Priya Nair"}),
+    order({reference:"PT-1008", customerName:"Priya Nair",receivedOn:"2026-12-01"}),
+    order({reference:"PT-1001",customerName:"Asha",stage:"DELIVERED"}),
+  ],list.businessDate);
+  vi.stubGlobal("fetch", vi.fn(async (url:string) => {
+    const params = new URL(url,"http://localhost").searchParams;
+    const orders = all.filter(r => (!params.has("urgency") || r.urgency === params.get("urgency"))
+      && (params.get("stage") !== "OPEN" || r.stage !== "DELIVERED"));
+    return Response.json({...list,orders,counts:totals(all)});
+  }));
+  render(<Workspace/>);
+  await screen.findByText("PT-1007");
+  const search = screen.getByLabelText("Search");
+  fireEvent.change(search,{target:{value:"  pRiYa  "}});
+  expect(screen.getByText("Showing 2 of 3 orders")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button",{name:"Late"}));
+  await screen.findByText("Showing 1 of 3 orders");
+  expect(screen.getByText("PT-1008")).toBeTruthy();
+  expect((screen.getByLabelText("Urgency") as HTMLSelectElement).value).toBe("Late");
+  fireEvent.click(screen.getByRole("button",{name:"Open orders"}));
+  await screen.findByText("Showing 2 of 3 orders");
+  expect((screen.getByLabelText("Stage") as HTMLSelectElement).value).toBe("OPEN");
+  fireEvent.change(search,{target:{value:"1007"}});
+  expect(screen.getByText("PT-1007")).toBeTruthy();
+  expect(screen.queryByText("PT-1008")).toBeNull();
+  fireEvent.click(screen.getByRole("button",{name:"Clear search"}));
+  expect(screen.getByText("Showing 2 of 3 orders")).toBeTruthy();
+  fireEvent.change(search,{target:{value:"unmatched"}});
+  fireEvent.click(screen.getByRole("button",{name:"Clear all filters"}));
+  await screen.findByText("3 total · 1 delivered");
+  expect((search as HTMLInputElement).value).toBe("");
+});
+
 it("coalesces return events, refreshes on notification and releases listeners on exit", async () => {
   let notify!: (event: {data: string}) => void;
   const close = vi.fn();
@@ -99,7 +134,7 @@ it("requires attribution, reports a stale action and reloads the actual details"
   const fetcher = vi.fn(async (url: string) => {
     if (url.endsWith("actions"))
       return Response.json({ error: "Changed elsewhere" }, { status: 409 });
-    return Response.json(url.endsWith("TEST-01") ? { order: rows[0], history: [] } : list);
+    return Response.json(url.endsWith("TEST-01") ? { businessDate:list.businessDate, order: rows[0], history: [] } : list);
   });
   vi.stubGlobal("fetch", fetcher);
   render(<Workspace />);

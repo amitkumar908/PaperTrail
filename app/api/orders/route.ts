@@ -18,7 +18,7 @@ export function GET(request: Request) {
         (key) => !["stage", "urgency", "scope"].includes(key) || params.getAll(key).length > 1,
       ) ||
       (scope !== null && (scope !== "queue" || params.size !== 1)) ||
-      (stage !== null && !stages.some((value) => value === stage)) ||
+      (stage !== null && stage !== "OPEN" && !stages.some((value) => value === stage)) ||
       (urgency !== null && !urgencies.some((value) => value === urgency))
     ) {
       throw new RequestError(400, "Invalid order filters.");
@@ -31,7 +31,8 @@ export function GET(request: Request) {
       ...summary,
       scope: "all",
       orders: rows.filter(
-        (row) => (!stage || row.stage === stage) && (!urgency || row.urgency === urgency),
+        (row) => (stage === "OPEN" ? row.stage !== "DELIVERED" : !stage || row.stage === stage)
+          && (!urgency || row.urgency === urgency),
       ),
     };
   });

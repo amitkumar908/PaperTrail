@@ -8,6 +8,19 @@ import {
 } from "../lib/domain";
 import { calendarDay, dueDate, urgency, workingDaysAfter } from "../lib/calendar";
 import { businessDate } from "../lib/config";
+import { deadlineLabel } from "../lib/calendar";
+
+it("describes service timing using weekdays and the supplied date", () => {
+  const today = "2027-01-11";
+  expect(["2027-01-07", today, "2027-01-12", "2027-01-18", "2027-01-06"].map(
+    due => deadlineLabel("ON_HOLD", due, today)
+  )).toEqual(["2 working days overdue","Due today","Due tomorrow","5 working days remaining","3 working days overdue"]);
+  expect(deadlineLabel("ISSUED","2027-01-08",today)).toBe("1 working day overdue");
+  expect(deadlineLabel("SUBMITTED","2027-01-04","2027-01-01")).toBe("1 working day remaining");
+  expect(deadlineLabel("ISSUED","2027-01-08","2027-01-10")).toBe("Past due since 8 Jan");
+  expect(deadlineLabel("RECEIVED","2027-01-04","2026-12-31")).toBe("2 working days remaining");
+  expect(deadlineLabel("DELIVERED","2027-01-01",today)).toBe("Completed");
+});
 import { order } from "./fixture";
 import seed from "../orders.json";
 

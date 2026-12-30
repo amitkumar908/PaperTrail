@@ -11,11 +11,15 @@ export function calendarDay(value: string): string {
   return value;
 }
 
+function isWorkingDay(day: Date) {
+  return day.getUTCDay() !== 0 && day.getUTCDay() !== 6;
+}
+
 export function workingDaysAfter(start: string, count: number): string {
   const day = new Date(calendarDay(start) + "T00:00:00Z");
   for (let added = 0; added < count; ) {
     day.setUTCDate(day.getUTCDate() + 1);
-    if (day.getUTCDay() !== 0 && day.getUTCDay() !== 6) added++;
+    if (isWorkingDay(day)) added++;
   }
   return day.toISOString().slice(0, 10);
 }
@@ -34,4 +38,21 @@ export function displayDay(day: string, long = false): string {
     month: long ? "long" : "short",
     ...(long && { year: "numeric" }),
   }).format(new Date(day + "T00:00:00Z"));
+}
+
+export function deadlineLabel(stage: Order["stage"], due: string, today: string): string {
+  if (stage === "DELIVERED") return "Completed";
+  if (due === today) return "Due today";
+  const difference = (Date.parse(due) - Date.parse(today)) / 86_400_000;
+  if (difference === 1) return "Due tomorrow";
+  // Count weekdays after the earlier day through the later day, inclusive.
+  const days = Math.abs(difference);
+  let count = Math.floor(days / 7) * 5;
+  const cursor = new Date(due < today ? due : today);
+  for (let i = 0; i < days % 7; i++) {
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
+    if (isWorkingDay(cursor)) count++;
+  }
+  if (due < today && !count) return "Past due since " + displayDay(due);
+  return `${count} working day${count === 1 ? "" : "s"} ${due < today ? "overdue" : "remaining"}`;
 }

@@ -44,6 +44,12 @@ h1 { font-size: clamp(31px, 3vw, 43px); line-height: 1.12; letter-spacing: -1.7p
 .metrics { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 14px; margin: 27px 0; }
 .metric, .panel, .tracking-card { border: 1px solid var(--line); background: white; border-radius: 10px; }
 .metric { padding: 17px 19px 14px; position: relative; }
+button.metric { color: var(--ink); text-align: left; }
+button.metric:hover { border-color: #86aaa1; }
+button.metric[aria-pressed="true"] { border-color: var(--teal); box-shadow: inset 0 -3px var(--teal); }
+.search-field input { width: min(185px, 100%); font-size: 13px; padding: 7px 10px; }
+.empty .secondary { margin-top: 10px; }
+td strong, .rank-content { overflow-wrap: anywhere; }
 .metric-top { justify-content: space-between; gap: 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
 .metric-top svg { width: 28px; height: 28px; padding: 5px; border-radius: 7px; }
 .blue svg { color: #366378; background: #e8f0f5; }
