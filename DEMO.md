@@ -4,7 +4,7 @@ Use a fresh local clone with the default business date. Open the register and th
 
 | Elapsed | Show | Talking point |
 | --- | --- | --- |
-| 0:00–0:30 | Open the register, show 11 open cases and the date. Open **Today’s 10** before making any edits. | A team lead with ten available slots needs an actionable morning list. The server’s date makes the decision reproducible. |
+| 0:00–0:30 | Show 11 open cases in the register. Open **Today’s 10** before editing. Point to **10 of 11** and the two on-track selections. | The register has three on-track orders across the whole workload. The lead’s cards describe the ten cases selected for work. |
 | 0:30–1:10 | Show PT-1009 first, PT-1011 tenth. Open PT-1011 directly from the queue. | PT-1009’s follow-up was due 31 Dec and it is also late. PT-1011’s requested 14 Jan beats PT-1006’s service date of 15 Jan, even though PT-1011’s own service estimate is 22 Jan. Ask how the lead would defer a blocked case after contacting someone. |
 | 1:10–1:40 | Go to **All orders**, select **On hold** and **Late**, open PT-1009. Reset both filters after closing. | Only PT-1009 matches. Its missing reason belongs to the imported snapshot. A valid resume would restore Documents checked. |
 | 1:40–2:35 | Open PT-1002. Enter the demo name, choose **Place on hold**, enter `Confirm the scan`, then **Confirm hold**. Click **Resume to Documents checked**. Show the two history entries. | The stage returns to its source. History keeps the reason for both transitions. Business-day stage dates and real UTC audit instants answer different questions. |

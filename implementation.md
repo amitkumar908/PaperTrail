@@ -116,8 +116,28 @@ Final application replay — a fresh local clone of commit 228e3d6 passed npm ci
 
 ## Phase 3 checklist
 
-- [ ] Resolve D2/D3 with metrics for the rendered queue, global register cards and filtered result counts.
-- [ ] Resolve D4 with focus/visibility refresh, same-origin mutation notifications and version-aware draft preservation.
-- [ ] Add register search, accessible card filters, working-day context and internal detail fields.
-- [ ] Explain queue triggers and follow-ups, review customer status copy and responsive layouts.
-- [ ] Run regression tests, typecheck, lint, build and a clean-clone two-tab delivery/restart walkthrough. Verify original data and audit hashes, then update documentation.
+- [x] Resolve D2/D3 with metrics for the rendered queue, global register cards and filtered result counts.
+- [x] Resolve D4 with focus/visibility refresh, same-origin mutation notifications and version-aware draft preservation.
+- [x] Add register search, accessible card filters, working-day context and internal detail fields.
+- [x] Explain queue triggers and follow-ups, review customer status copy and responsive layouts.
+- [x] Run regression tests, typecheck, lint, build and a clean-clone two-tab delivery/restart walkthrough. Verify original data and audit hashes, then update documentation.
+
+### Phase 3 decisions and verification
+
+The register cards use the global counts returned by the API. Queue cards run the same totals function over the rendered selection and use the global open count as denominator. Stage and urgency filtering remain on the server, including the virtual OPEN stage. A trimmed local substring search narrows that result without sending customer names in URLs. Card shortcuts replace both dropdowns and preserve search.
+
+Successful mutations notify same-origin staff tabs. Focus and visibility changes revalidate on return, with closely spaced signals coalesced. Notifications contain no record data. Refreshes retain the current view while fetching, ignore superseded responses and preserve draft text. An edit started on an older version requires review. The server transaction still decides whether a write can commit.
+
+Detail reads one canonical order, matching reference IDs and history in a transaction. The server computes its working-day label using the business date. The queue exposes its existing follow-up date for display and retains its original ranking policy. The customer response still has six allowlisted fields.
+
+| Check | Observed result |
+| --- | --- |
+| Baseline and final suite | 39 tests passed before changes. 51 passed after changes, including queue population boundaries, filtered totals, card/search interactions, calendar labels, stale responses, synchronization cleanup and version-aware draft recovery. |
+| Installation and static checks | Clean temporary local clone passed npm ci, npm test and npm run dev. Strict typecheck and lint passed. Final production build and restart succeeded. |
+| Browser delivery | Initial register showed 11 open, 4 late, 4 at risk, 3 on track. Queue showed 10 of 11, 4 late, 4 at risk, 2 on track. After PT-1010 delivery the register showed 12 total and 2 delivered. Both views showed 10 open/selected, 3 late, 4 at risk and 3 on track. PT-1006 entered, PT-1010 left. |
+| Other open tabs | An untouched morning tab updated via broadcast. Another tab kept its search, urgency selection and unsent draft, explained the changed order and showed the delivery event. With BroadcastChannel unavailable, focus fetched an updated customer name. |
+| Privacy and persistence | Verified delivered, held/late, normalized, empty and mismatched tracking cases in Chrome. Customer requests were limited to the tracking endpoint. Restart preserved one delivery event and two events for the separate hold/resume exercise. |
+| Presentation | Reviewed desktop/mobile captures and exercised 320, 390, 768 and 1440 px layouts. A long unbroken customer name and a 500-character hold reason fit the tested detail panel. |
+| Integrity | Development database, raw JSON and original audit file hashes matched their pre-change values. Dependencies, lockfile and schema have no changes. README Part 2 contains 166 whitespace-delimited words including its heading. |
+
+For interview review, trace the selected list into its cards in Workspace.tsx, the tab signal in useOrderSync.ts through the version guard in Detail.tsx, and the weekday rules in calendar.ts. Authentication, candidate learning evidence, personal verification time and the recording remain as described in the handoff.
