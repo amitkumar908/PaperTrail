@@ -173,6 +173,46 @@ it("offers retry for a failed list request", async () => {
   await screen.findByRole("button", { name: "TEST-01" });
 });
 
+it("locks immediately, releases on failure and ends the edit after a successful retry", async () => {
+  let answer!: (response: Response) => void;
+  let writes = 0;
+  let version = 0;
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+    if (url.endsWith("/actions")) {
+      writes++;
+      return new Promise<Response>((resolve) => { answer = resolve; });
+    }
+    return Response.json(url.endsWith("TEST-01")
+      ? { order: { ...rows[0], version, stage: version ? "ISSUED" : "SUBMITTED" }, history: [] }
+      : list);
+  }));
+  render(<Workspace />);
+  fireEvent.click(await screen.findByRole("button", { name: "TEST-01" }));
+  fireEvent.change(await screen.findByLabelText("Staff name"), { target: { value: "Reviewer" } });
+  const submit = screen.getByRole("button", { name: "Mark as issued" }) as HTMLButtonElement;
+  act(() => {
+    fireEvent.submit(submit.form!);
+    fireEvent.submit(submit.form!);
+  });
+  expect(writes).toBe(1);
+  expect(submit.matches(":disabled")).toBe(true);
+  await act(async () => answer(Response.json({ error: "Try again" }, { status: 500 })));
+  await screen.findByText("Try again");
+  fireEvent.click(submit);
+  expect(writes).toBe(2);
+  version = 1;
+  await act(async () => answer(Response.json({ version })));
+  await screen.findByText("Issued", { selector: ".detail-tags .stage" });
+  expect(screen.queryByRole("button", { name: "Mark as delivered" })).toBeNull();
+  fireEvent.focus(window);
+  await waitFor(() => expect(screen.queryByLabelText("Staff name")).toBeNull());
+  fireEvent.click(screen.getByRole("button", { name: "Close details" }));
+  fireEvent.click(screen.getByRole("button", { name: "TEST-01" }));
+  const next = await screen.findByRole("button", { name: "Mark as delivered" });
+  expect(next.matches(":disabled")).toBe(true);
+  expect((screen.getByLabelText("Staff name") as HTMLInputElement).value).toBe("");
+});
+
 it("preserves the employee and reason and requires review before using a changed version", async () => {
   let version = 0;
   const writes: { expectedVersion: number; reason: string }[] = [];
