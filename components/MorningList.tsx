@@ -1,6 +1,6 @@
 import { ArrowRight, Sunrise } from "lucide-react";
 import { displayDay } from "@/lib/calendar";
-import { serviceLabel } from "@/lib/domain";
+import { stageLabel, serviceLabel } from "@/lib/domain";
 import { HOLD_FOLLOW_UP_DAYS, type RankedOrder } from "@/lib/priority";
 import { Status } from "./Status";
 
@@ -58,8 +58,9 @@ export function MorningList({
                 <Status value={row.urgency} />
               </div>
               <p className="rank-customer">
-                {row.customerName} · {serviceLabel[row.service]}
+                {row.customerName} · {serviceLabel[row.service]} · {stageLabel[row.stage]}
               </p>
+              <p className="muted">Service due {displayDay(row.due, true)}{row.neededBy && " · Customer requested " + displayDay(row.neededBy, true)}</p>
               <p className="rank-action">
                 <strong>
                   {row.reason === "Follow-up due" && businessDate && row.triggerDate < businessDate

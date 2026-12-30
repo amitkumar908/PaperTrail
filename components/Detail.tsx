@@ -11,10 +11,12 @@ import {
   type ActionInput,
   type Stage,
 } from "@/lib/domain";
-import { displayDay, deadlineLabel, urgency } from "@/lib/calendar";
+import { workingDaysAfter, workingDaysBetween, displayDay, deadlineLabel, urgency } from "@/lib/calendar";
 import { ACTOR_LIMIT, REASON_LIMIT } from "@/lib/validation";
 import type { StaffOrder } from "@/lib/orders";
 import { ApiError, postJson, useResource } from "./client";
+import { HOLD_FOLLOW_UP_DAYS } from "@/lib/priority";
+import { Progress } from "./Progress";
 import { ManageOrder, type ManagementMode } from "./ManageOrder";
 import { Status } from "./Status";
 
@@ -76,6 +78,8 @@ export function Detail({
   }, [receipt]);
   const record = result?.data?.order;
   const order = record && preview ? { ...record, urgency: urgency(record.stage, record.due, preview), timing: deadlineLabel(record.stage, record.due, preview) } : record;
+  const date = preview || result?.data?.businessDate;
+  const followUp = order?.stage === "ON_HOLD" ? workingDaysAfter(order.stageSince, HOLD_FOLLOW_UP_DAYS) : null;
   const changedDuringEdit = draftVersion !== null && order && draftVersion !== order.version;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -145,11 +149,15 @@ export function Detail({
             <span className="stage">{stageLabel[order.stage]}</span>
             <Status value={order.urgency} />
           </div>
+          <Progress stage={order.stage === "ON_HOLD" ? order.heldFrom : order.stage}/>
+          <h3>Customer and service</h3>
           <dl className="facts">
             {[
               ["Customer email", order.email],
               ["Received", displayDay(order.receivedOn, true)],
               ["At stage since", displayDay(order.stageSince, true)],
+              ...(date && order.stage !== "DELIVERED" ? [["Time in current stage", workingDaysBetween(order.stageSince, date) + " working days"]] : []),
+              ...(date ? [["Processing time elapsed", workingDaysBetween(order.receivedOn, order.stage === "DELIVERED" ? order.stageSince : date) + " working days"]] : []),
               ["Service target", serviceDays[order.service] + " working days"],
             ].map(([label, value]) => (
               <div key={label}>
@@ -171,6 +179,7 @@ export function Detail({
               </div>
             ))}
           </dl>
+          {order.neededBy && order.neededBy < order.due && <p className="notice">The customer requested completion before the service deadline.</p>}
           {order.related.length > 0 && (
             <p className="notice">
               Possible duplicate of <strong>{order.related.join(", ")}</strong>. Verify both
@@ -184,6 +193,7 @@ export function Detail({
                 {order.holdReason ??
                   "The imported hold has no recorded reason. Confirm the reason before following up."}
               </p>
+              {followUp && <p>{date && followUp < date ? "Follow-up overdue since" : "Follow-up due"} {displayDay(followUp, true)}.</p>}
               {isActive(order.heldFrom) ? (
                 <p>Resuming restores {stageLabel[order.heldFrom]}.</p>
               ) : (

@@ -28,3 +28,7 @@ export function customerView(order: Order, today: string) {
   };
 }
 export type TrackingResult = ReturnType<typeof customerView>;
+
+export function customerStage(description: string) {
+  return (Object.keys(progress) as Stage[]).find(stage => progress[stage][0] === description);
+}

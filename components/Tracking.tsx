@@ -2,12 +2,14 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, CheckCheck, FileSearch } from "lucide-react";
-import type { TrackingResult } from "@/lib/customer";
+import { Progress } from "./Progress";
+import { customerStage, type TrackingResult } from "@/lib/customer";
 import { displayDay } from "@/lib/calendar";
 import { ApiError, postJson } from "./client";
 import { Brand } from "./Brand";
 
 export function Tracking() {
+  const referenceField = useRef<HTMLInputElement>(null);
   const [reference, setReference] = useState("");
   const [email, setEmail] = useState("");
   const [result, setResult] = useState<TrackingResult | null>(null);
@@ -67,6 +69,7 @@ export function Tracking() {
               Order reference
               <input
                 required
+                ref={referenceField}
                 maxLength={64}
                 value={reference}
                 placeholder="PT-1001"
@@ -114,6 +117,7 @@ export function Tracking() {
               <h2>
                 {result.status === "Delivered" && <CheckCheck size={22} />} {result.progress}
               </h2>
+              <Progress stage={customerStage(result.progress)}/>
               <p>{result.nextStep}</p>
               {result.status === "At risk" && <p>The estimated service date is approaching.</p>}
               {result.status === "On track" && <p>The order is within its service estimate.</p>}
@@ -126,6 +130,7 @@ export function Tracking() {
                 <span>Estimated service date</span>
                 <strong>{displayDay(result.estimatedDue, true)}</strong>
               </div>
+              <button className="secondary track-another" onClick={() => { clearLookup(); setReference(""); setEmail(""); referenceField.current?.focus(); }}>Track another order</button>
             </article>
           )}
         </section>

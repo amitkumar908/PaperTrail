@@ -29,7 +29,7 @@ export function dueDate(order: Pick<Order, "receivedOn" | "service">): string {
 export function urgency(stage: Order["stage"], due: string, today: string): Urgency {
   if (stage === "DELIVERED") return "Delivered";
   if (due < today) return "Late";
-  return due <= workingDaysAfter(today, RISK_WINDOW_DAYS) ? "At risk" : "On track";
+  return due <= (today >= "9999-12-29" ? "9999-12-31" : workingDaysAfter(today, RISK_WINDOW_DAYS)) ? "At risk" : "On track";
 }
 export function displayDay(day: string, long = false): string {
   return new Intl.DateTimeFormat("en-GB", {
@@ -45,16 +45,21 @@ export function deadlineLabel(stage: Order["stage"], due: string, today: string)
   if (due === today) return "Due today";
   const difference = (Date.parse(due) - Date.parse(today)) / 86_400_000;
   if (difference === 1) return "Due tomorrow";
-  // Count weekdays after the earlier day through the later day, inclusive.
-  const days = Math.abs(difference);
+  const count = Math.abs(workingDaysBetween(today, due));
+  if (due < today && !count) return "Past due since " + displayDay(due);
+  return `${count} working day${count === 1 ? "" : "s"} ${due < today ? "overdue" : "remaining"}`;
+}
+
+// Signed weekday count in (earlier, later], including the partial week.
+export function workingDaysBetween(start: string, end: string) {
+  const days = Math.abs(Date.parse(end) - Date.parse(start)) / 86_400_000;
   let count = Math.floor(days / 7) * 5;
-  const cursor = new Date(due < today ? due : today);
+  const cursor = new Date(start < end ? start : end);
   for (let i = 0; i < days % 7; i++) {
     cursor.setUTCDate(cursor.getUTCDate() + 1);
     if (isWorkingDay(cursor)) count++;
   }
-  if (due < today && !count) return "Past due since " + displayDay(due);
-  return `${count} working day${count === 1 ? "" : "s"} ${due < today ? "overdue" : "remaining"}`;
+  return start <= end ? count : -count;
 }
 
 export function shiftDay(value: string, offset: number) {

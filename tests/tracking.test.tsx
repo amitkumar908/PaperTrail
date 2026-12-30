@@ -82,4 +82,8 @@ it("describes delivered orders as complete", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Track order" }));
   await screen.findByText("Processing is complete.");
   expect(screen.queryByText(/estimate has passed/)).toBeNull();
+  expect(screen.getByLabelText("Processing stages").querySelector('[aria-current="step"]')?.textContent).toContain("Delivered");
+  fireEvent.click(screen.getByRole("button", { name: "Track another order" }));
+  expect(document.activeElement).toBe(screen.getByLabelText("Order reference"));
+  expect(screen.queryByText("Processing is complete.")).toBeNull();
 });
