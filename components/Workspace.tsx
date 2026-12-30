@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { stageLabel, stages, urgencies } from "@/lib/domain";
 import { displayDay } from "@/lib/calendar";
-import type { StaffOrder, totals } from "@/lib/orders";
+import { totals, type StaffOrder } from "@/lib/orders";
 import { Brand } from "./Brand";
 import { OrderTable } from "./OrderTable";
 import { Detail } from "./Detail";
@@ -43,6 +43,8 @@ export function Workspace({ morning = false }: { morning?: boolean }) {
     revision,
   );
   const data = result?.data;
+  const counts = data?.scope === "queue" ? totals(data.orders) : data?.counts;
+  const filtered = Boolean(stage || urgency);
   const refresh = () => setRevision((r) => r + 1);
   function closeDetails() {
     setReference(null);
@@ -117,10 +119,10 @@ export function Workspace({ morning = false }: { morning?: boolean }) {
           </div>
           <div className="metrics">
             {[
-              { title: "Open orders", value: data?.counts.open, icon: Layers3, tone: "blue" },
-              { title: "Late", value: data?.counts.late, icon: TriangleAlert, tone: "red" },
-              { title: "At risk", value: data?.counts.atRisk, icon: Clock3, tone: "amber" },
-              { title: "On track", value: data?.counts.onTrack, icon: CheckCircle2, tone: "green" },
+              { title: morning ? "Selected today" : "Open orders", value: morning && data ? `${data.orders.length} of ${data.counts.open}` : counts?.open, icon: Layers3, tone: "blue" },
+              { title: morning ? "Late in queue" : "Late", value: counts?.late, icon: TriangleAlert, tone: "red" },
+              { title: morning ? "At risk in queue" : "At risk", value: counts?.atRisk, icon: Clock3, tone: "amber" },
+              { title: morning ? "On track in queue" : "On track", value: counts?.onTrack, icon: CheckCircle2, tone: "green" },
             ].map((m) => (
               <div key={m.title} className={"metric " + m.tone}>
                 <div className="metric-top">
@@ -145,7 +147,7 @@ export function Workspace({ morning = false }: { morning?: boolean }) {
                   <h2>All orders</h2>
                   <p>
                     {data
-                      ? `${data.counts.total} total · ${data.counts.delivered} delivered`
+                      ? filtered ? `Showing ${data.orders.length} of ${data.counts.total} orders` : `${data.counts.total} total · ${data.counts.delivered} delivered`
                       : "Order list"}
                   </p>
                 </div>

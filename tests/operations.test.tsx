@@ -31,9 +31,20 @@ it("loads the register, combines filters, shows empty results and resets", async
   fireEvent.change(screen.getByLabelText("Stage"), { target: { value: "ON_HOLD" } });
   fireEvent.change(screen.getByLabelText("Urgency"), { target: { value: "Late" } });
   await screen.findByText("No orders match these filters.");
+  expect(screen.getByText("Showing 0 of 1 orders")).toBeTruthy();
   expect(fetcher.mock.calls.some(([url]) => url.endsWith("stage=ON_HOLD&urgency=Late"))).toBe(true);
   fireEvent.click(screen.getByRole("button", { name: "Reset" }));
   await screen.findByRole("button", { name: "TEST-01" });
+});
+it("counts only selected rows on the morning dashboard and keeps the global denominator", async () => {
+  const all = summarize([order(), order({reference:"TEST-02",receivedOn:"2026-12-01"})], "2027-01-11");
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({
+    ...list, scope:"queue", counts:totals(all), orders:[{...all[1], triggerDate:all[1].due, reason:"Service due", nextAction:"Review documents."}],
+  })));
+  render(<Workspace morning/>);
+  await screen.findByText("1 of 2");
+  expect(screen.getByText("Late in queue").closest(".metric")?.textContent).toContain("1");
+  expect(screen.getByText("At risk in queue").closest(".metric")?.textContent).toContain("0");
 });
 it("offers retry for a failed list request", async () => {
   vi.stubGlobal(

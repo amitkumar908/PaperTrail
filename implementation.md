@@ -113,3 +113,11 @@ Keyboard review — Chrome exposed lost focus when the detail dialog unmounted. 
 Actual agent wall time was approximately 30 minutes including tool runs and verification. The 5 h 40 min budget above estimates human work including the recording. Staff authentication and follow-up deferral remain product limitations. Verification covered local Windows and Chromium. Candidate-owned items are the new-tool reflection, personal checks and time, narration, recording, GitHub link and submission.
 
 Final application replay — a fresh local clone of commit 228e3d6 passed npm ci, all 39 tests, dev startup, the browser walkthrough and the restart check. Its Git working tree was clean afterward.
+
+## Phase 3 checklist
+
+- [ ] Resolve D2/D3 with metrics for the rendered queue, global register cards and filtered result counts.
+- [ ] Resolve D4 with focus/visibility refresh, same-origin mutation notifications and version-aware draft preservation.
+- [ ] Add register search, accessible card filters, working-day context and internal detail fields.
+- [ ] Explain queue triggers and follow-ups, review customer status copy and responsive layouts.
+- [ ] Run regression tests, typecheck, lint, build and a clean-clone two-tab delivery/restart walkthrough. Verify original data and audit hashes, then update documentation.
