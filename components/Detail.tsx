@@ -7,6 +7,7 @@ import {
   serviceLabel,
   serviceDays,
   stageLabel,
+  transition,
   type ActionInput,
   type Stage,
 } from "@/lib/domain";
@@ -51,6 +52,10 @@ export function Detail({
   const [reason, setReason] = useState("");
   const [holding, setHolding] = useState(false);
   const [pending, setPending] = useState(false);
+  // One confirmed write per open detail. A failed request can be retried in place.
+  const submissionLocked = useRef(false);
+  const [receipt, setReceipt] = useState("");
+  const receiptElement = useRef<HTMLParagraphElement>(null);
   const [message, setMessage] = useState("");
   const [stale, setStale] = useState(false);
   const [draftVersion, setDraftVersion] = useState<number | null>(null);
@@ -59,38 +64,44 @@ export function Detail({
     el?.showModal();
     return () => el?.close();
   }, []);
+  useEffect(() => {
+    if (receipt) receiptElement.current?.focus({ preventScroll: true });
+  }, [receipt]);
   const order = result?.data?.order;
   const changedDuringEdit = draftVersion !== null && order && draftVersion !== order.version;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!order || pending || stale || changedDuringEdit || result?.error) return;
+    if (!order || submissionLocked.current || stale || changedDuringEdit || result?.error) return;
     const action: ActionInput["action"] =
       order.stage === "ON_HOLD" ? "resume" : holding ? "hold" : "advance";
+    const input = {
+      actor,
+      action,
+      expectedVersion: order.version,
+      ...(action === "hold" && { reason }),
+    };
+    submissionLocked.current = true;
     setPending(true);
     setMessage("");
     try {
-      await postJson(url + "/actions", {
-        actor,
-        action,
-        expectedVersion: order.version,
-        ...(action === "hold" && { reason }),
-      });
-      setMessage("Change saved to order history.");
-      setHolding(false);
-      setReason("");
-      setDraftVersion(null);
-      onSaved();
+      await postJson(url + "/actions", input);
     } catch (error) {
+      submissionLocked.current = false;
       setMessage(
         error instanceof ApiError
           ? error.message
           : "Could not confirm the change. Refresh to check its status.",
       );
       setStale(!(error instanceof ApiError) || error.status === 409);
+      return;
     } finally {
       setPending(false);
     }
+    const destination = transition(order, input).stage;
+    setReceipt(`Saved ${stageLabel[order.stage]} → ${stageLabel[destination]} to order history.`);
+    setDraftVersion(null);
+    onSaved();
   }
 
   return (
@@ -171,7 +182,7 @@ export function Detail({
               )}
             </div>
           )}
-          {order.stage !== "DELIVERED" && (
+          {!receipt && order.stage !== "DELIVERED" && (
             <form className="action-form" onSubmit={submit}>
               <h3>Update order</h3>
               <fieldset
@@ -242,6 +253,12 @@ export function Detail({
         </>
       )}
       <div role="status">
+        {receipt && (
+          <p className="notice" tabIndex={-1} ref={receiptElement}>
+            {receipt}{" "}
+            {order?.stage !== "DELIVERED" && "Close and reopen this order to make another change."}
+          </p>
+        )}
         {changedDuringEdit && (
           <p className="notice">
             This order changed while you were editing.
