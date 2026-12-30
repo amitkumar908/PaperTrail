@@ -22,6 +22,7 @@ import { Brand } from "./Brand";
 import { OrderTable } from "./OrderTable";
 import { Detail } from "./Detail";
 import { useResource } from "./client";
+import { useOrderSync } from "./useOrderSync";
 import { MorningList } from "./MorningList";
 import type { RankedOrder } from "@/lib/priority";
 
@@ -34,7 +35,7 @@ export function Workspace({ morning = false }: { morning?: boolean }) {
   const [stage, setStage] = useState("");
   const [urgency, setUrgency] = useState("");
   const [reference, setReference] = useState<string | null>(null);
-  const [revision, setRevision] = useState(0);
+  const { revision, refresh, changed } = useOrderSync();
   const query = new URLSearchParams();
   if (stage) query.set("stage", stage);
   if (urgency) query.set("urgency", urgency);
@@ -45,7 +46,6 @@ export function Workspace({ morning = false }: { morning?: boolean }) {
   const data = result?.data;
   const counts = data?.scope === "queue" ? totals(data.orders) : data?.counts;
   const filtered = Boolean(stage || urgency);
-  const refresh = () => setRevision((r) => r + 1);
   function closeDetails() {
     setReference(null);
     // A refresh may replace the original button or remove a delivered case from the queue.
@@ -209,6 +209,7 @@ export function Workspace({ morning = false }: { morning?: boolean }) {
           reference={reference}
           revision={revision}
           refresh={refresh}
+          onSaved={changed}
           onClose={closeDetails}
         />
       )}

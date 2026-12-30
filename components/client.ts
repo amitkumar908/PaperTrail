@@ -27,19 +27,21 @@ export function postJson<T>(url: string, value: unknown, signal?: AbortSignal) {
 
 // Ignore obsolete responses when the operator changes filters or opens a different order.
 export function useResource<T>(url: string, revision: number) {
-  const key = url + "#" + revision;
-  const [result, setResult] = useState<{ key: string; data?: T; error?: string }>();
+  const [result, setResult] = useState<{ url: string; data?: T; error?: string }>();
   useEffect(() => {
     const controller = new AbortController();
     requestJson<T>(url, { signal: controller.signal })
       .then((data) => {
-        if (!controller.signal.aborted) setResult({ key, data });
+        if (!controller.signal.aborted) setResult({ url, data });
       })
       .catch(() => {
         if (!controller.signal.aborted)
-          setResult({ key, error: "Could not load orders. Please try again." });
+          setResult(previous => ({
+            url, data: previous?.url === url ? previous.data : undefined,
+            error: "Could not refresh order data. Retry to see the latest changes.",
+          }));
       });
     return () => controller.abort();
-  }, [key, url]);
-  return result?.key === key ? result : undefined;
+  }, [revision, url]);
+  return result?.url === url ? result : undefined;
 }

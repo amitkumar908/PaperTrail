@@ -33,11 +33,13 @@ export function Detail({
   reference,
   revision,
   refresh,
+  onSaved,
   onClose,
 }: {
   reference: string;
   revision: number;
   refresh: () => void;
+  onSaved: () => void;
   onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -49,16 +51,18 @@ export function Detail({
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
   const [stale, setStale] = useState(false);
+  const [draftVersion, setDraftVersion] = useState<number | null>(null);
   useEffect(() => {
     const el = dialog.current;
     el?.showModal();
     return () => el?.close();
   }, []);
   const order = result?.data?.order;
+  const changedDuringEdit = draftVersion !== null && order && draftVersion !== order.version;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!order || pending || stale) return;
+    if (!order || pending || stale || changedDuringEdit || result?.error) return;
     const action: ActionInput["action"] =
       order.stage === "ON_HOLD" ? "resume" : holding ? "hold" : "advance";
     setPending(true);
@@ -73,7 +77,8 @@ export function Detail({
       setMessage("Change saved to order history.");
       setHolding(false);
       setReason("");
-      refresh();
+      setDraftVersion(null);
+      onSaved();
     } catch (error) {
       setMessage(
         error instanceof ApiError
@@ -154,7 +159,7 @@ export function Detail({
           {order.stage !== "DELIVERED" && (
             <form className="action-form" onSubmit={submit}>
               <h3>Update order</h3>
-              <fieldset disabled={pending || stale}>
+              <fieldset disabled={pending || stale || Boolean(changedDuringEdit) || Boolean(result?.error)}>
                 <label>
                   Staff name
                   <input
@@ -162,10 +167,13 @@ export function Detail({
                     maxLength={ACTOR_LIMIT}
                     value={actor}
                     placeholder="Enter your name"
-                    onChange={(e) => setActor(e.target.value)}
+                    onChange={(e) => {
+                      setActor(e.target.value);
+                      setDraftVersion(order.version);
+                    }}
                   />
                 </label>
-                {holding && (
+                {holding && isActive(order.stage) && (
                   <label>
                     Hold reason
                     <textarea
@@ -201,7 +209,7 @@ export function Detail({
                     <button
                       type="button"
                       className="secondary"
-                      onClick={() => setHolding(!holding)}
+                      onClick={() => { setDraftVersion(order.version); setHolding(!holding); }}
                     >
                       {holding ? "Cancel hold" : "Place on hold"}
                     </button>
@@ -214,6 +222,13 @@ export function Detail({
         </>
       )}
       <div role="status">
+        {changedDuringEdit && <p className="notice">This order changed while you were editing.
+          {reason && <> Your draft hold reason: {reason}.</>} Review its current stage and history.
+          {order?.stage !== "DELIVERED" && <button type="button" className="secondary" onClick={() => {
+            setDraftVersion(order?.version ?? null);
+            setHolding(holding && isActive(order?.stage ?? null));
+          }}>Use updated order</button>}
+        </p>}
         {message}{" "}
         {stale && (
           <button
@@ -221,8 +236,6 @@ export function Detail({
             onClick={() => {
               setStale(false);
               setMessage("");
-              setHolding(false);
-              setReason("");
               refresh();
             }}
           >
